@@ -1,7 +1,6 @@
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
-from redis.exceptions import RedisError
 from sqlalchemy import text
 
 from app.api.v1.router import api_router
@@ -9,7 +8,7 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions.handlers import register_exception_handlers
 from app.core.http import http_client
 from app.db.session import SessionDep
-from app.redis.connection import redis_conn
+from app.workers.broker import broker
 
 settings = get_settings()
 
@@ -19,14 +18,15 @@ worker_process = None
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # startup code
+    if not broker.is_worker_process:
+        await broker.startup()
     try:
-        redis_conn.ping()
-    except RedisError as e:
-        raise RuntimeError(f"Redis connection failed: {e}")
-    yield
+        yield
     # shutdown code
+    finally:
+        if not broker.is_worker_process:
+            await broker.shutdown()
     await http_client.aclose()
-    redis_conn.close()
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
 register_exception_handlers(app)

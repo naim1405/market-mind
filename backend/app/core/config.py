@@ -46,10 +46,7 @@ class Settings(BaseSettings):
     # redis
     #
     REDIS_URL: str
-    RQ_QUEUE_NAME: str = "default"
-    RQ_JOB_TIMEOUT: str = 300
-    RQ_RESULT_TTL: str = 86400
-    RQ_FAILURE_TTL: str = 604800
+    TASK_RESULT_TTL: int = 86400
 
     @property
     def DATABASE_URL(self) -> URL:

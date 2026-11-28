@@ -2,8 +2,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
 from app.core.config import get_settings
-from app.modules.facebook.webhook.dependencies import WebhookServiceDep
 from app.modules.facebook.webhook.schemas import WebhookPayloadSchema
+from app.workers.tasks.facebook import reply_to_page_message_task
 
 router = APIRouter(prefix="/facebook/webhook", tags=["webhook"])
 
@@ -26,7 +26,7 @@ async def verify_callback(req: Request):
 
 # webhook callback endpoint
 @router.post("/")
-async def webhook_callback(payload: WebhookPayloadSchema, service: WebhookServiceDep):
+async def webhook_callback(payload: WebhookPayloadSchema):
     if payload.object != "page":
         raise HTTPException(status_code=404, detail="Unsupported object")
 
@@ -34,7 +34,6 @@ async def webhook_callback(payload: WebhookPayloadSchema, service: WebhookServic
         for event in entry.messaging:
             # only handle text messages sent by customers, skip our own echoes
             if event.message and event.message.text and not event.message.is_echo:
-                # TODO: push the event to a queue instead of replying inline
-                await service.reply_to_page_message(event)
+                await reply_to_page_message_task.kiq(event.model_dump())
 
     return {"message": "EVENT_RECEIVED"}

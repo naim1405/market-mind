@@ -16,8 +16,9 @@ dependencies = [
     "pydantic-settings>=2.16.3",
     "pyjwt>=2.15.1",
     "redis>=8.2.0",
-    "rq>=3.0.1",
     "sqlalchemy[asyncio]>=2.1.9",
+    "taskiq>=0.13.0",
+    "taskiq-redis>=1.2.4",
     "uv>=0.13.10",
 ]
 
