@@ -5,6 +5,7 @@ from app.modules.customers.repositories import CustomerRepository
 from app.modules.facebook.client import FacebookClient
 from app.modules.facebook.schemas import MessagingType
 from app.modules.facebook.webhook.schemas import WebhookMessagingEventSchema
+from app.modules.messages.models import MessageRole
 from app.modules.messages.repositories import MessageRepository
 from app.modules.pages.repositories import PagesRepository
 
@@ -33,24 +34,33 @@ class WebhookService:
             # page is not connected to any user in our db
             return
 
-        # first-time customers have no row yet, so no history
+        # meta (and our task retries) can deliver the same message twice
+        if await self.message_repo.message_exists(event.message.mid):
+            return
+
         customer = await self.customer_repo.get_customer_by_psid(page.id, event.sender.id)
-        history = (
-            await self.message_repo.get_recent_messages(
-                customer.id,
-                limit=HISTORY_LIMIT,
-                since=datetime.now(UTC) - HISTORY_MAX_AGE,
+        if not customer:
+            customer = await self.customer_repo.create_customer(
+                {"page_id": page.id, "psid": event.sender.id}
             )
-            if customer
-            else []
+
+        await self.message_repo.create_message(
+            customer.id, MessageRole.USER, event.message.text, mid=event.message.mid
+        )
+        # includes the message just stored, oldest first
+        history = await self.message_repo.get_recent_messages(
+            customer.id,
+            limit=HISTORY_LIMIT,
+            since=datetime.now(UTC) - HISTORY_MAX_AGE,
         )
 
         reply = await llm.ainvoke(event.message.text)
         reply_text = reply.text
 
-        # TODO:
-        # - store the new msg in db
-        # - send the new msg to the customer via facebook api
+        # stored before sending: if the send fails the task's transaction rolls back
+        # both messages, so the retry starts clean
+        await self.message_repo.create_message(customer.id, MessageRole.MODEL, reply_text)
+
         await self.facebook_client.send_message(
             page_id=page.facebook_id,
             page_access_token=page.access_token,
