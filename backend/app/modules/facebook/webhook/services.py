@@ -1,3 +1,4 @@
+from app.integrations.llm.client import llm
 from app.modules.facebook.client import FacebookClient
 from app.modules.facebook.schemas import MessagingType
 from app.modules.facebook.webhook.schemas import WebhookMessagingEventSchema
@@ -20,8 +21,8 @@ class WebhookService:
             # page is not connected to any user in our db
             return
 
-        # TODO: generate a real reply
-        reply_text = f"Thanks for your message! You said: {event.message.text}"
+        reply = await llm.ainvoke(event.message.text)
+        reply_text = reply.text
 
         await self.facebook_client.send_message(
             page_id=page.facebook_id,
