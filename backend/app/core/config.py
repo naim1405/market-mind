@@ -43,6 +43,14 @@ class Settings(BaseSettings):
     AI_API_KEY:str
     AI_MODEL:str="gemini-3.5-flash-lite"
 
+    # redis
+    #
+    REDIS_URL: str
+    RQ_QUEUE_NAME: str = "default"
+    RQ_JOB_TIMEOUT: str = 300
+    RQ_RESULT_TTL: str = 86400
+    RQ_FAILURE_TTL: str = 604800
+
     @property
     def DATABASE_URL(self) -> URL:
         return URL.create(
