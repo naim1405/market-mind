@@ -1,8 +1,16 @@
+from datetime import UTC, datetime, timedelta
+
 from app.integrations.llm.client import llm
+from app.modules.customers.repositories import CustomerRepository
 from app.modules.facebook.client import FacebookClient
 from app.modules.facebook.schemas import MessagingType
 from app.modules.facebook.webhook.schemas import WebhookMessagingEventSchema
+from app.modules.messages.repositories import MessageRepository
 from app.modules.pages.repositories import PagesRepository
+
+# history sent to the model: at most this many messages, none older than this
+HISTORY_LIMIT = 20
+HISTORY_MAX_AGE = timedelta(days=3)
 
 
 class WebhookService:
@@ -10,9 +18,13 @@ class WebhookService:
         self,
         facebook_client: FacebookClient,
         pages_repo: PagesRepository,
+        customer_repo: CustomerRepository,
+        message_repo: MessageRepository,
     ):
         self.facebook_client = facebook_client
         self.pages_repo = pages_repo
+        self.customer_repo = customer_repo
+        self.message_repo = message_repo
 
     # reply to a message a customer sent to one of our pages
     async def reply_to_page_message(self, event: WebhookMessagingEventSchema):
@@ -21,9 +33,24 @@ class WebhookService:
             # page is not connected to any user in our db
             return
 
+        # first-time customers have no row yet, so no history
+        customer = await self.customer_repo.get_customer_by_psid(page.id, event.sender.id)
+        history = (
+            await self.message_repo.get_recent_messages(
+                customer.id,
+                limit=HISTORY_LIMIT,
+                since=datetime.now(UTC) - HISTORY_MAX_AGE,
+            )
+            if customer
+            else []
+        )
+
         reply = await llm.ainvoke(event.message.text)
         reply_text = reply.text
 
+        # TODO:
+        # - store the new msg in db
+        # - send the new msg to the customer via facebook api
         await self.facebook_client.send_message(
             page_id=page.facebook_id,
             page_access_token=page.access_token,

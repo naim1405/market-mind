@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,15 +28,14 @@ class MessageRepository:
         result = await self.db_session.execute(stmt)
         return result.scalar_one_or_none() is not None
 
-    # last `limit` messages, oldest first, ready to send to the model as history
+    # last `limit` messages (optionally only those after `since`), oldest first,
+    # ready to send to the model as history
     async def get_recent_messages(
-        self, customer_id: uuid.UUID, limit: int = 20
+        self, customer_id: uuid.UUID, limit: int = 20, since: datetime | None = None
     ) -> list[Message]:
-        stmt = (
-            select(Message)
-            .where(Message.customer_id == customer_id)
-            .order_by(Message.created_at.desc())
-            .limit(limit)
-        )
+        stmt = select(Message).where(Message.customer_id == customer_id)
+        if since is not None:
+            stmt = stmt.where(Message.created_at >= since)
+        stmt = stmt.order_by(Message.created_at.desc()).limit(limit)
         result = await self.db_session.execute(stmt)
         return list(reversed(result.scalars().all()))
