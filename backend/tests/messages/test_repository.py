@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from sqlalchemy.exc import IntegrityError
 
@@ -32,3 +34,17 @@ async def test_duplicate_mid_rejected(db_session, customer):
     await repo.create_message(customer.id, MessageRole.USER, "hi", mid="m_1")
     with pytest.raises(IntegrityError):
         await repo.create_message(customer.id, MessageRole.USER, "hi", mid="m_1")
+
+
+async def test_recent_messages_skips_older_than_since(db_session, customer):
+    repo = MessageRepository(db_session)
+    old = await repo.create_message(customer.id, MessageRole.USER, "old")
+    old.created_at = datetime.now(UTC) - timedelta(days=5)
+    await repo.create_message(customer.id, MessageRole.USER, "new")
+    await db_session.flush()
+
+    history = await repo.get_recent_messages(
+        customer.id, since=datetime.now(UTC) - timedelta(days=3)
+    )
+
+    assert [m.content for m in history] == ["new"]
