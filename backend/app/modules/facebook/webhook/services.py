@@ -1,7 +1,10 @@
 from datetime import UTC, datetime, timedelta
 
+from langchain_core.messages import SystemMessage
+
 from app.integrations.llm.client import llm
 from app.integrations.llm.helpers import create_history_from_messages
+from app.integrations.llm.prompts import build_system_prompt
 from app.modules.customers.repositories import CustomerRepository
 from app.modules.facebook.client import FacebookClient
 from app.modules.facebook.schemas import MessagingType
@@ -54,7 +57,10 @@ class WebhookService:
             limit=HISTORY_LIMIT,
             since=datetime.now(UTC) - HISTORY_MAX_AGE,
         )
-        conversation_history = create_history_from_messages(history)
+        conversation_history = [
+            SystemMessage(content=build_system_prompt(page.name)),
+            *create_history_from_messages(history),
+        ]
 
         reply = await llm.ainvoke(conversation_history)
         reply_text = reply.text
