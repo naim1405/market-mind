@@ -1,3 +1,4 @@
+import httpx
 from taskiq import SmartRetryMiddleware, TaskiqEvents, TaskiqState
 from taskiq_redis import (
     RedisAsyncResultBackend,
@@ -39,6 +40,9 @@ broker = broker.with_middlewares(
         types_of_exceptions=(
             TimeoutError,
             ConnectionError,
+            # httpx network errors (connect/read timeouts, dropped connections)
+            # don't inherit from the builtins above
+            httpx.TransportError,
         ),
     )
 )
