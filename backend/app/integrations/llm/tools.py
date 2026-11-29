@@ -21,6 +21,31 @@ class ToolContext:
     order_service: OrderService
 
 
+# what the model sends for each cart line; float, not Decimal, keeps the schema a plain number
+class CartItem(BaseModel):
+    product_id: uuid.UUID = Field(description="id from search_page_products")
+    quantity: int = Field(ge=1)
+    unit_price: float | None = Field(
+        default=None,
+        description="price agreed via evaluate_offer; leave empty for the normal price",
+    )
+
+
+def to_order_items(items: list[CartItem]) -> list[OrderItemCreate]:
+    return [
+        OrderItemCreate(
+            product_id=i.product_id,
+            quantity=i.quantity,
+            unit_price=None if i.unit_price is None else Decimal(str(i.unit_price)),
+        )
+        for i in items
+    ]
+
+
+def public_product(product) -> dict:
+    # public schema only: the floor price and max discount must never reach the model
+    return ProductPublicResponse.model_validate(product).model_dump(mode="json")
+
 @tool
 async def search_page_products(
     ctx: Annotated[ToolContext, InjectedToolArg],
