@@ -1,4 +1,5 @@
 import uuid
+from decimal import ROUND_CEILING, Decimal
 
 from sqlalchemy.exc import IntegrityError
 
@@ -6,6 +7,15 @@ from app.core.exceptions.errors import BadRequestError, ConflictError, NotFoundE
 from app.modules.products.models import Product
 from app.modules.products.repositories import ProductRepository
 from app.modules.products.schemas import ProductCreate, ProductUpdate
+
+CENTS = Decimal("0.01")
+TAKA = Decimal("1")
+
+
+def lowest_allowed_price(product: Product) -> Decimal:
+    """The cheapest the AI may sell for: the max discount, but never under the floor."""
+    discounted = product.selling_price * (1 - product.max_discount_pct / 100)
+    return max(product.min_floor_price, discounted).quantize(CENTS, ROUND_CEILING)
 
 
 class ProductService:
@@ -25,6 +35,24 @@ class ProductService:
         if not product or product.page_id != page_id:
             raise NotFoundError("Product")
         return product
+
+    async def evaluate_offer(
+        self, page_id: uuid.UUID, product_id: uuid.UUID, offered_price: Decimal
+    ) -> dict:
+        """Bargaining decision for one unit. Never returns the floor itself, only a price."""
+        product = await self.get_product(page_id, product_id)
+        selling = product.selling_price
+        lowest = lowest_allowed_price(product)
+
+        if offered_price >= selling:
+            return {"decision": "accepted", "price": selling}
+        if offered_price >= lowest:
+            return {"decision": "accepted", "price": offered_price.quantize(CENTS)}
+        # meet halfway, rounded up to whole taka, but never below what we may sell for
+        counter = max(
+            lowest, ((offered_price + selling) / 2).quantize(TAKA, ROUND_CEILING)
+        )
+        return {"decision": "counter_offer", "price": min(counter, selling)}
 
     async def list_products(self, page_id: uuid.UUID, **filters) -> list[Product]:
         return await self.product_repo.list_products(page_id, **filters)
