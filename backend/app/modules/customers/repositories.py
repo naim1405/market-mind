@@ -16,6 +16,12 @@ class CustomerRepository:
         await self.db_session.flush()
         return customer
 
+    async def get_customer_by_id(
+        self, page_id: uuid.UUID, customer_id: uuid.UUID
+    ) -> Customer | None:
+        customer = await self.db_session.get(Customer, customer_id)
+        return customer if customer and customer.page_id == page_id else None
+
     async def get_customer_by_psid(self, page_id: uuid.UUID, psid: str) -> Customer | None:
         stmt = select(Customer).where(Customer.page_id == page_id, Customer.psid == psid)
         result = await self.db_session.execute(stmt)
