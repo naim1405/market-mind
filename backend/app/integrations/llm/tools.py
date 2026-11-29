@@ -105,3 +105,32 @@ async def quote_order(
         ctx.page.id, to_order_items(items), delivery_zone, enforce_max_discount=True
     )
 
+
+@tool
+async def confirm_order(
+    ctx: Annotated[ToolContext, InjectedToolArg],
+    items: list[CartItem],
+    customer_name: str,
+    customer_phone: str,
+    customer_address: str,
+    delivery_zone: DeliveryZone,
+    note: str | None = None,
+) -> dict:
+    """Place the order. Only call after the customer has seen the quote_order summary
+    and clearly said yes. customer_phone is a Bangladeshi mobile number like 01712345678.
+    """
+    data = OrderCreate(
+        # the order always belongs to whoever is chatting, never a model-chosen customer
+        customer_psid=ctx.customer.psid,
+        customer_name=customer_name,
+        customer_phone=customer_phone,
+        customer_address=customer_address,
+        delivery_zone=delivery_zone,
+        note=note,
+        items=to_order_items(items),
+    )
+    order = await ctx.order_service.create_order(
+        ctx.page.id, data, enforce_max_discount=True
+    )
+    return order_summary(order)
+
