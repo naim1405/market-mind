@@ -91,4 +91,17 @@ async def evaluate_offer(
     )
 
 
-TOOLS = [search_page_products, get_product_details]
+@tool
+async def quote_order(
+    ctx: Annotated[ToolContext, InjectedToolArg],
+    items: list[CartItem],
+    delivery_zone: DeliveryZone,
+) -> dict:
+    """Calculate subtotal, delivery charge and total for a cart without placing the order.
+    Use it to show the customer a summary before confirm_order.
+    delivery_zone: inside_dhaka, sub_dhaka (Savar, Gazipur, Narayanganj, Keraniganj) or outside_dhaka.
+    """
+    return await ctx.order_service.quote_order(
+        ctx.page.id, to_order_items(items), delivery_zone, enforce_max_discount=True
+    )
+
