@@ -8,8 +8,9 @@ from app.modules.customers.models import Customer
 from app.modules.customers.repositories import CustomerRepository
 from app.modules.orders.models import DeliveryZone, Order, OrderStatus
 from app.modules.orders.repositories import OrderRepository
-from app.modules.orders.schemas import OrderCreate, OrderUpdate
+from app.modules.orders.schemas import OrderCreate, OrderItemCreate, OrderUpdate
 from app.modules.products.repositories import ProductRepository
+from app.modules.products.services import lowest_allowed_price
 
 # shortcut: same rates for every page, move to per-page settings when shops need their own
 DELIVERY_CHARGES = {
@@ -52,37 +53,58 @@ class OrderService:
         # to find or create the customer an order belongs to
         self.customer_repo = customer_repo
 
-    async def create_order(self, page_id: uuid.UUID, data: OrderCreate) -> Order:
+    async def quote_order(
+        self,
+        page_id: uuid.UUID,
+        items: list[OrderItemCreate],
+        delivery_zone: DeliveryZone,
+        enforce_max_discount: bool = False,
+    ) -> dict:
+        """Price a cart without creating anything; same numbers create_order would use."""
+        priced = await self._price_items(page_id, items, enforce_max_discount)
+        for line in priced:
+            if line["product"].stock_qty < line["quantity"]:
+                raise BadRequestError(f"Not enough stock for {line['product'].name}")
+        subtotal = sum(line["unit_price"] * line["quantity"] for line in priced)
+        delivery_charge = DELIVERY_CHARGES[delivery_zone]
+        return {
+            "items": [
+                {
+                    "product_id": line["product"].id,
+                    "product_name": line["product"].name,
+                    "quantity": line["quantity"],
+                    "unit_price": line["unit_price"],
+                    "line_total": line["unit_price"] * line["quantity"],
+                }
+                for line in priced
+            ],
+            "subtotal": subtotal,
+            "delivery_charge": delivery_charge,
+            "total": subtotal + delivery_charge,
+        }
+
+    # enforce_max_discount: the AI may only sell down to the max discount; the owner
+    # (dashboard) may go down to the floor
+    async def create_order(
+        self, page_id: uuid.UUID, data: OrderCreate, enforce_max_discount: bool = False
+    ) -> Order:
         phone = normalize_phone(data.customer_phone)
         customer = await self._get_or_create_customer(page_id, data, phone)
 
-        product_ids = [item.product_id for item in data.items]
-        if len(set(product_ids)) != len(product_ids):
-            raise BadRequestError("Each product can appear only once; use quantity instead")
-
-        products = {
-            p.id: p for p in await self.product_repo.get_products_by_ids(page_id, product_ids)
-        }
-        if len(products) != len(product_ids):
-            raise NotFoundError("Product")
+        priced = await self._price_items(page_id, data.items, enforce_max_discount)
 
         items = []
-        for item in data.items:
-            product = products[item.product_id]
-            unit_price = item.unit_price if item.unit_price is not None else product.selling_price
-            unit_price = Decimal(unit_price).quantize(CENTS)
-            if unit_price < product.min_floor_price:
-                # don't reveal the floor: this message can reach customers via the AI
-                raise BadRequestError(f"Price for {product.name} is below the allowed minimum")
+        for line in priced:
+            product = line["product"]
             # any failure raises, and the request rollback undoes earlier deductions
-            if not await self.product_repo.deduct_stock(product.id, item.quantity):
+            if not await self.product_repo.deduct_stock(product.id, line["quantity"]):
                 raise BadRequestError(f"Not enough stock for {product.name}")
             items.append(
                 {
                     "product_id": product.id,
                     "product_name": product.name,
-                    "quantity": item.quantity,
-                    "unit_price": unit_price,
+                    "quantity": line["quantity"],
+                    "unit_price": line["unit_price"],
                 }
             )
 
@@ -137,6 +159,53 @@ class OrderService:
             return await self.order_repo.update_order(order, changes)
         except IntegrityError:
             raise ConflictError("Order with this tracking_id")
+
+    async def _price_items(
+        self,
+        page_id: uuid.UUID,
+        items: list[OrderItemCreate],
+        enforce_max_discount: bool,
+    ) -> list[dict]:
+        product_ids = [item.product_id for item in items]
+        if len(set(product_ids)) != len(product_ids):
+            raise BadRequestError(
+                "Each product can appear only once; use quantity instead"
+            )
+
+        products = {
+            p.id: p
+            for p in await self.product_repo.get_products_by_ids(page_id, product_ids)
+        }
+        if len(products) != len(product_ids):
+            raise NotFoundError("Product")
+
+        priced = []
+        for item in items:
+            product = products[item.product_id]
+            unit_price = (
+                item.unit_price
+                if item.unit_price is not None
+                else product.selling_price
+            )
+            unit_price = Decimal(unit_price).quantize(CENTS)
+            minimum = (
+                lowest_allowed_price(product)
+                if enforce_max_discount
+                else product.min_floor_price
+            )
+            if unit_price < minimum:
+                # don't reveal the floor: this message can reach customers via the AI
+                raise BadRequestError(
+                    f"Price for {product.name} is below the allowed minimum"
+                )
+            priced.append(
+                {
+                    "product": product,
+                    "quantity": item.quantity,
+                    "unit_price": unit_price,
+                }
+            )
+        return priced
 
     async def _get_or_create_customer(
         self, page_id: uuid.UUID, data: OrderCreate, phone: str
