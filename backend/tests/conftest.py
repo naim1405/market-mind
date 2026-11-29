@@ -102,6 +102,7 @@ async def product(db_session, page):
         category="Panjabi",
         selling_price=Decimal("1500.00"),
         min_floor_price=Decimal("1200.00"),
+        max_discount_pct=Decimal("10.00"),
         stock_qty=5,
         image_urls=["https://res.cloudinary.com/demo/a.jpg"],
     )
