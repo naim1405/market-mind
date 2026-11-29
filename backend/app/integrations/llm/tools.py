@@ -54,31 +54,23 @@ async def search_page_products(
 ) -> list[dict]:
     """Search this shop's products. Use before quoting any price, stock or product detail.
     Leave both filters empty to browse. keyword matches the product name."""
-
     products = await ctx.product_service.list_products(
-        page_id=ctx.page.id,
-        keyword=keyword,
-        category=category,
-        limit=10,
+        page_id=ctx.page.id, keyword=keyword, category=category, limit=10
     )
-    # public schema only: the floor price and max discount must never reach the model
-    return [
-        ProductPublicResponse.model_validate(p).model_dump(mode="json") for p in products
-    ]
+    return [public_product(p) for p in products]
 
 
 @tool
 async def get_product_details(
-    ctx: Annotated[ToolContext, InjectedToolArg], product_id: str
-):
-    """Get detailed information about a specific product using its product ID.
-    Use after searching products to retrieve the selected product's details.
-    Only retrieve products belonging to the current shop.
-    Use this tool before answering questions about a specific product's features,
-    description, price, availability, or other details."""
-    return await ctx.product_service.get_product(
+    ctx: Annotated[ToolContext, InjectedToolArg], product_id: uuid.UUID
+) -> dict:
+    """Get full details of one product (description, price, stock, images) by its id.
+    Use after search_page_products when the customer asks about a specific product."""
+    product = await ctx.product_service.get_product(
         page_id=ctx.page.id, product_id=product_id
     )
+    return public_product(product)
+
 
 
 TOOLS = [search_page_products, get_product_details]
