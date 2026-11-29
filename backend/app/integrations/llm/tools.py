@@ -1,0 +1,176 @@
+import uuid
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Annotated
+
+from langchain.tools import InjectedToolArg, tool
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.customers.models import Customer
+from app.modules.orders.models import DeliveryZone, Order
+from app.modules.orders.schemas import OrderCreate, OrderItemCreate
+from app.modules.orders.services import OrderService
+from app.modules.pages.models import Pages
+from app.modules.products.schemas import ProductPublicResponse
+from app.modules.products.services import ProductService
+
+
+# plain dataclass: a pydantic one would try to validate AsyncSession and ORM rows
+@dataclass
+class ToolContext:
+    session: AsyncSession
+    page: Pages
+    customer: Customer
+    product_service: ProductService
+    order_service: OrderService
+
+
+# what the model sends for each cart line; float, not Decimal, keeps the schema a plain number
+class CartItem(BaseModel):
+    product_id: uuid.UUID = Field(description="id from search_page_products")
+    quantity: int = Field(ge=1)
+    unit_price: float | None = Field(
+        default=None,
+        description="price agreed via evaluate_offer; leave empty for the normal price",
+    )
+
+
+def to_order_items(items: list[CartItem]) -> list[OrderItemCreate]:
+    return [
+        OrderItemCreate(
+            product_id=i.product_id,
+            quantity=i.quantity,
+            unit_price=None if i.unit_price is None else Decimal(str(i.unit_price)),
+        )
+        for i in items
+    ]
+
+
+def public_product(product) -> dict:
+    # public schema only: the floor price and max discount must never reach the model
+    return ProductPublicResponse.model_validate(product).model_dump(mode="json")
+
+
+def order_summary(order: Order) -> dict:
+    return {
+        "order_number": str(order.id)[:8].upper(),
+        "status": order.status,
+        "items": [
+            {
+                "product_name": i.product_name,
+                "quantity": i.quantity,
+                "unit_price": str(i.unit_price),
+            }
+            for i in order.items
+        ],
+        "delivery_charge": str(order.delivery_charge),
+        "total": str(order.total_amount),
+        "courier_name": order.courier_name,
+        "tracking_id": order.tracking_id,
+        "placed_at": order.created_at.isoformat(),
+    }
+
+
+@tool
+async def search_page_products(
+    ctx: Annotated[ToolContext, InjectedToolArg],
+    keyword: str | None = None,
+    category: str | None = None,
+) -> list[dict]:
+    """Search this shop's products. Use before quoting any price, stock or product detail.
+    Leave both filters empty to browse. keyword matches the product name."""
+    products = await ctx.product_service.list_products(
+        page_id=ctx.page.id, keyword=keyword, category=category, limit=10
+    )
+    return [public_product(p) for p in products]
+
+
+@tool
+async def get_product_details(
+    ctx: Annotated[ToolContext, InjectedToolArg], product_id: uuid.UUID
+) -> dict:
+    """Get full details of one product (description, price, stock, images) by its id.
+    Use after search_page_products when the customer asks about a specific product."""
+    product = await ctx.product_service.get_product(
+        page_id=ctx.page.id, product_id=product_id
+    )
+    return public_product(product)
+
+
+@tool
+async def evaluate_offer(
+    ctx: Annotated[ToolContext, InjectedToolArg],
+    product_id: uuid.UUID,
+    offered_price: float,
+) -> dict:
+    """Call whenever the customer proposes a lower price for one unit of a product.
+    Returns decision "accepted" (use that price) or "counter_offer" (offer that price instead).
+    Never invent a discount yourself."""
+    return await ctx.product_service.evaluate_offer(
+        ctx.page.id, product_id, Decimal(str(offered_price))
+    )
+
+
+@tool
+async def quote_order(
+    ctx: Annotated[ToolContext, InjectedToolArg],
+    items: list[CartItem],
+    delivery_zone: DeliveryZone,
+) -> dict:
+    """Calculate subtotal, delivery charge and total for a cart without placing the order.
+    Use it to show the customer a summary before confirm_order.
+    delivery_zone: inside_dhaka, sub_dhaka (Savar, Gazipur, Narayanganj, Keraniganj) or outside_dhaka.
+    """
+    return await ctx.order_service.quote_order(
+        ctx.page.id, to_order_items(items), delivery_zone, enforce_max_discount=True
+    )
+
+
+@tool
+async def confirm_order(
+    ctx: Annotated[ToolContext, InjectedToolArg],
+    items: list[CartItem],
+    customer_name: str,
+    customer_phone: str,
+    customer_address: str,
+    delivery_zone: DeliveryZone,
+    note: str | None = None,
+) -> dict:
+    """Place the order. Only call after the customer has seen the quote_order summary
+    and clearly said yes. customer_phone is a Bangladeshi mobile number like 01712345678.
+    """
+    data = OrderCreate(
+        # the order always belongs to whoever is chatting, never a model-chosen customer
+        customer_psid=ctx.customer.psid,
+        customer_name=customer_name,
+        customer_phone=customer_phone,
+        customer_address=customer_address,
+        delivery_zone=delivery_zone,
+        note=note,
+        items=to_order_items(items),
+    )
+    order = await ctx.order_service.create_order(
+        ctx.page.id, data, enforce_max_discount=True
+    )
+    return order_summary(order)
+
+
+@tool
+async def get_my_orders(ctx: Annotated[ToolContext, InjectedToolArg]) -> list[dict]:
+    """List this customer's 5 most recent orders with status and tracking info.
+    Use when the customer asks about their order."""
+    orders = await ctx.order_service.list_orders(
+        ctx.page.id, customer_id=ctx.customer.id, limit=5
+    )
+    return [order_summary(o) for o in orders]
+
+
+TOOLS = [
+    search_page_products,
+    get_product_details,
+    evaluate_offer,
+    quote_order,
+    confirm_order,
+    get_my_orders,
+]

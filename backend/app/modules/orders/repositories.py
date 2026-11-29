@@ -1,6 +1,8 @@
 import uuid
+from datetime import datetime
+from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.orders.models import Order, OrderItem, OrderStatus
@@ -33,6 +35,7 @@ class OrderRepository:
         page_id: uuid.UUID,
         status: OrderStatus | None = None,
         customer_id: uuid.UUID | None = None,
+        since: datetime | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> list[Order]:
@@ -41,10 +44,24 @@ class OrderRepository:
             stmt = stmt.where(Order.status == status)
         if customer_id:
             stmt = stmt.where(Order.customer_id == customer_id)
+        if since:
+            stmt = stmt.where(Order.created_at >= since)
 
         stmt = stmt.order_by(Order.created_at.desc()).limit(limit).offset(offset)
         result = await self.db_session.execute(stmt)
         return list(result.scalars().all())
+
+    # (status, order count, total amount) per status for orders placed since `since`
+    async def sales_by_status(
+        self, page_id: uuid.UUID, since: datetime
+    ) -> list[tuple[OrderStatus, int, Decimal]]:
+        stmt = (
+            select(Order.status, func.count(), func.sum(Order.total_amount))
+            .where(Order.page_id == page_id, Order.created_at >= since)
+            .group_by(Order.status)
+        )
+        result = await self.db_session.execute(stmt)
+        return [tuple(row) for row in result.all()]
 
     async def update_order(self, order: Order, data: dict) -> Order:
         for field, value in data.items():

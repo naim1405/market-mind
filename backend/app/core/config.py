@@ -38,6 +38,16 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_MINUTES: int = 30
     REFRESH_TOKEN_DAYS: int = 7
 
+    # llm
+    AI_PROVIDER:str="google_genai"
+    AI_API_KEY:str
+    AI_MODEL:str="gemini-3.5-flash-lite"
+
+    # redis
+    #
+    REDIS_URL: str
+    TASK_RESULT_TTL: int = 86400
+
     @property
     def DATABASE_URL(self) -> URL:
         return URL.create(

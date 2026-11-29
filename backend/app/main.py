@@ -8,16 +8,24 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions.handlers import register_exception_handlers
 from app.core.http import http_client
 from app.db.session import SessionDep
+from app.workers.broker import broker
 
 settings = get_settings()
 
+worker_process = None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # startup code
-    yield
+    if not broker.is_worker_process:
+        await broker.startup()
+    try:
+        yield
     # shutdown code
+    finally:
+        if not broker.is_worker_process:
+            await broker.shutdown()
     await http_client.aclose()
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)

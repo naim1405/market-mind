@@ -25,6 +25,7 @@ class ProductRepository:
         keyword: str | None = None,
         category: str | None = None,
         in_stock: bool | None = None,
+        max_stock: int | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> list[Product]:
@@ -37,6 +38,8 @@ class ProductRepository:
             stmt = stmt.where(
                 Product.stock_qty > 0 if in_stock else Product.stock_qty == 0
             )
+        if max_stock is not None:
+            stmt = stmt.where(Product.stock_qty <= max_stock)
 
         stmt = stmt.order_by(Product.created_at.desc()).limit(limit).offset(offset)
         result = await self.db_session.execute(stmt)

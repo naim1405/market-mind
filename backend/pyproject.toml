@@ -9,11 +9,17 @@ dependencies = [
     "asyncpg>=0.32.0",
     "fastapi[standard]>=0.163.2",
     "httpx>=0.28.1",
+    "langchain>=1.5.2",
+    "langchain-google-genai>=4.5.3",
     "pwdlib[argon2]>=0.4.2",
     "pydantic>=2.14.3",
     "pydantic-settings>=2.16.3",
     "pyjwt>=2.15.1",
+    "redis>=8.2.0",
     "sqlalchemy[asyncio]>=2.1.9",
+    "taskiq>=0.13.0",
+    "taskiq-redis>=1.2.4",
+    "uv>=0.13.10",
 ]
 
 [dependency-groups]
