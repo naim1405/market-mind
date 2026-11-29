@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy.exc import IntegrityError
@@ -134,6 +135,30 @@ class OrderService:
 
     async def list_orders(self, page_id: uuid.UUID, **filters) -> list[Order]:
         return await self.order_repo.list_orders(page_id, **filters)
+
+    async def sales_summary(self, page_id: uuid.UUID, since: datetime) -> dict:
+        rows = await self.order_repo.sales_by_status(page_id, since)
+        return {
+            "since": since,
+            "orders": sum(count for _, count, _ in rows),
+            # cancelled and returned orders never turn into money
+            "order_value": sum(
+                (amount for status, _, amount in rows if status not in STOCK_RESTORING),
+                Decimal("0.00"),
+            ),
+            "delivered_value": sum(
+                (
+                    amount
+                    for status, _, amount in rows
+                    if status == OrderStatus.DELIVERED
+                ),
+                Decimal("0.00"),
+            ),
+            "by_status": {
+                status: {"orders": count, "amount": amount}
+                for status, count, amount in rows
+            },
+        }
 
     async def update_order(
         self, page_id: uuid.UUID, order_id: uuid.UUID, data: OrderUpdate
