@@ -42,4 +42,18 @@ async def search_page_products(
     ]
 
 
-TOOLS = [search_page_products]
+@tool
+async def get_product_details(
+    ctx: Annotated[ToolContext, InjectedToolArg], product_id: str
+):
+    """Get detailed information about a specific product using its product ID.
+    Use after searching products to retrieve the selected product's details.
+    Only retrieve products belonging to the current shop.
+    Use this tool before answering questions about a specific product's features,
+    description, price, availability, or other details."""
+    return await ctx.product_service.get_product(
+        page_id=ctx.page.id, product_id=product_id
+    )
+
+
+TOOLS = [search_page_products, get_product_details]
