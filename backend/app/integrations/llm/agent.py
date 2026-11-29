@@ -28,7 +28,8 @@ async def run_agent(messages: list[BaseMessage], ctx: ToolContext) -> str:
         for call in response.tool_calls:
             result = await run_tool(call, ctx)
             messages.append(
-                ToolMessage(content=json.dumps(result), tool_call_id=call["id"])
+                # default=str: prices are Decimal and ids are UUID
+                ToolMessage(content=json.dumps(result, default=str), tool_call_id=call["id"])
             )
 
     return FALLBACK_REPLY
