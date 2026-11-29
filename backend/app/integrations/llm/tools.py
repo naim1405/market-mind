@@ -51,6 +51,27 @@ def public_product(product) -> dict:
     # public schema only: the floor price and max discount must never reach the model
     return ProductPublicResponse.model_validate(product).model_dump(mode="json")
 
+
+def order_summary(order: Order) -> dict:
+    return {
+        "order_number": str(order.id)[:8].upper(),
+        "status": order.status,
+        "items": [
+            {
+                "product_name": i.product_name,
+                "quantity": i.quantity,
+                "unit_price": str(i.unit_price),
+            }
+            for i in order.items
+        ],
+        "delivery_charge": str(order.delivery_charge),
+        "total": str(order.total_amount),
+        "courier_name": order.courier_name,
+        "tracking_id": order.tracking_id,
+        "placed_at": order.created_at.isoformat(),
+    }
+
+
 @tool
 async def search_page_products(
     ctx: Annotated[ToolContext, InjectedToolArg],
@@ -144,3 +165,12 @@ async def get_my_orders(ctx: Annotated[ToolContext, InjectedToolArg]) -> list[di
     )
     return [order_summary(o) for o in orders]
 
+
+TOOLS = [
+    search_page_products,
+    get_product_details,
+    evaluate_offer,
+    quote_order,
+    confirm_order,
+    get_my_orders,
+]
