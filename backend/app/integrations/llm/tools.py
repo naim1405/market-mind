@@ -1,0 +1,45 @@
+from dataclasses import dataclass
+from typing import Annotated
+
+from langchain.tools import InjectedToolArg, tool
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.customers.models import Customer
+from app.modules.orders.services import OrderService
+from app.modules.pages.models import Pages
+from app.modules.products.schemas import ProductPublicResponse
+from app.modules.products.services import ProductService
+
+
+# plain dataclass: a pydantic one would try to validate AsyncSession and ORM rows
+@dataclass
+class ToolContext:
+    session: AsyncSession
+    page: Pages
+    customer: Customer
+    product_service: ProductService
+    order_service: OrderService
+
+
+@tool
+async def search_page_products(
+    ctx: Annotated[ToolContext, InjectedToolArg],
+    keyword: str | None = None,
+    category: str | None = None,
+) -> list[dict]:
+    """Search this shop's products. Use before quoting any price, stock or product detail.
+    Leave both filters empty to browse. keyword matches the product name."""
+
+    products = await ctx.product_service.list_products(
+        page_id=ctx.page.id,
+        keyword=keyword,
+        category=category,
+        limit=10,
+    )
+    # public schema only: the floor price and max discount must never reach the model
+    return [
+        ProductPublicResponse.model_validate(p).model_dump(mode="json") for p in products
+    ]
+
+
+TOOLS = [search_page_products]

@@ -1,23 +1,19 @@
-from app.core.http import http_client
-from app.db.session import SessionLocal
-from app.modules.facebook.client import FacebookClient
+from typing import Annotated
+
+from taskiq import TaskiqDepends
+
 from app.modules.facebook.webhook.schemas import WebhookMessagingEventSchema
-from app.modules.customers.repositories import CustomerRepository
 from app.modules.facebook.webhook.services import WebhookService
-from app.modules.messages.repositories import MessageRepository
-from app.modules.pages.repositories import PagesRepository
 from app.workers.broker import broker
+from app.workers.dependencies import WorkerSessionDep, get_webhook_service
 
 
 @broker.task(retry_on_error=True, max_retries=5)
-async def reply_to_page_message_task(event_data: dict):
+async def reply_to_page_message_task(
+    event_data: dict,
+    service: Annotated[WebhookService, TaskiqDepends(get_webhook_service)],
+    session: WorkerSessionDep,  # same instance the service got
+):
     event = WebhookMessagingEventSchema.model_validate(event_data)
-    async with SessionLocal() as session:
-        service = WebhookService(
-            facebook_client=FacebookClient(http_client),
-            pages_repo=PagesRepository(session=session),
-            customer_repo=CustomerRepository(session=session),
-            message_repo=MessageRepository(session=session),
-        )
-        await service.reply_to_page_message(event)
-        await session.commit()
+    await service.reply_to_page_message(event)
+    await session.commit()
