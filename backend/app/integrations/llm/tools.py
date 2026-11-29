@@ -1,10 +1,15 @@
+import uuid
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Annotated
 
 from langchain.tools import InjectedToolArg, tool
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.customers.models import Customer
+from app.modules.orders.models import DeliveryZone, Order
+from app.modules.orders.schemas import OrderCreate, OrderItemCreate
 from app.modules.orders.services import OrderService
 from app.modules.pages.models import Pages
 from app.modules.products.schemas import ProductPublicResponse
@@ -71,6 +76,19 @@ async def get_product_details(
     )
     return public_product(product)
 
+
+@tool
+async def evaluate_offer(
+    ctx: Annotated[ToolContext, InjectedToolArg],
+    product_id: uuid.UUID,
+    offered_price: float,
+) -> dict:
+    """Call whenever the customer proposes a lower price for one unit of a product.
+    Returns decision "accepted" (use that price) or "counter_offer" (offer that price instead).
+    Never invent a discount yourself."""
+    return await ctx.product_service.evaluate_offer(
+        ctx.page.id, product_id, Decimal(str(offered_price))
+    )
 
 
 TOOLS = [search_page_products, get_product_details]
