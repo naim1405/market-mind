@@ -134,3 +134,13 @@ async def confirm_order(
     )
     return order_summary(order)
 
+
+@tool
+async def get_my_orders(ctx: Annotated[ToolContext, InjectedToolArg]) -> list[dict]:
+    """List this customer's 5 most recent orders with status and tracking info.
+    Use when the customer asks about their order."""
+    orders = await ctx.order_service.list_orders(
+        ctx.page.id, customer_id=ctx.customer.id, limit=5
+    )
+    return [order_summary(o) for o in orders]
+
