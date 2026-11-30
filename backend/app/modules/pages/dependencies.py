@@ -3,8 +3,10 @@ from typing import Annotated
 
 from fastapi import Depends
 
+from app.core.exceptions.errors import NotFoundError
 from app.db.session import SessionDep
 from app.modules.pages.repositories import PagesRepository
+from app.modules.users.dependencies import CurrentUserDep
 
 
 def get_pages_repository(session: SessionDep) -> PagesRepository:
@@ -23,10 +25,13 @@ def get_pages_service(
 PagesServiceDep = Annotated[PagesRepository, Depends(get_pages_service)]
 
 
-# TODO:
-# shortcut: trusts the page_id from the path; later, depend on the JWT user here
-# and check the page belongs to them. Every route using PageIdDep is covered then.
-def get_page_id(page_id: uuid.UUID) -> uuid.UUID:
+# every /pages/{page_id}/... route goes through here: logged in, and the page is theirs
+async def get_page_id(
+    page_id: uuid.UUID, user: CurrentUserDep, pages_repo: PagesRepositoryDep
+) -> uuid.UUID:
+    if not await pages_repo.get_user_page(page_id, user.id):
+        # 404, not 403: don't confirm that another shop's page id exists
+        raise NotFoundError("Page")
     return page_id
 
 

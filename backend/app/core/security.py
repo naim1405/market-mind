@@ -1,3 +1,5 @@
+import hashlib
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -41,6 +43,8 @@ def create_refresh_token(user_id: str | UUID) -> str:
 
     payload = {
         "sub": str(user_id),
+        # unique per token
+        "jti": str(uuid.uuid4()),
         "iat": now,
         "exp": now + timedelta(days=settings.REFRESH_TOKEN_DAYS),
     }
@@ -63,3 +67,20 @@ def decode_access_token(token: str) -> dict[str, Any] | None:
         )
     except jwt.InvalidTokenError:
         return None
+
+
+def decode_refresh_token(token: str) -> dict[str, Any] | None:
+    settings = get_settings()
+
+    try:
+        return jwt.decode(
+            token,
+            settings.JWT_REFRESH_SECRET.get_secret_value(),
+            algorithms=[settings.JWT_ALGORITHM],
+        )
+    except jwt.InvalidTokenError:
+        return None
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()

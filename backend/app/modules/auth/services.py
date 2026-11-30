@@ -3,7 +3,13 @@ import uuid
 from urllib.parse import urlencode
 
 from app.core.config import get_settings
-from app.core.security import create_access_token, create_refresh_token
+from app.core.exceptions.errors import UnauthorizedError
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_refresh_token,
+    hash_token,
+)
 from app.modules.auth.repositories import AuthRepository
 from app.modules.facebook.client import FacebookClient
 from app.modules.pages.repositories import PagesRepository
@@ -28,9 +34,9 @@ class AuthService:
     def hello_auth(self):
         return {"message": "Hello from AuthService"}
 
-    def login_by_facebook(self):
+    # state: random value the controller also stores in a cookie, checked on callback
+    def login_by_facebook(self, state: str):
         settings = get_settings()
-        state = uuid.uuid4()
         requested_permissions = ','.join([
             'email',
             'public_profile',
@@ -54,7 +60,7 @@ class AuthService:
         return redirect_url
     
 
-    async def handle_facebook_callback(self, code):
+    async def handle_facebook_callback(self, code: str) -> str:
         verified_code = await self.facebook_client.verify_code(code)
         access_token = verified_code.access_token
         user = await self.facebook_client.get_me(access_token)
@@ -62,14 +68,7 @@ class AuthService:
 
         # upsert user
         result = await self.user_repo.upsert_user(new_user)
-        # generate tokens
-        access_token = create_access_token(result.id)
-        refresh_token = create_refresh_token(result.id)
-
-        # upsert pages with tokens
-        await self.auth_repo.upsert_tokens(
-            access_token=access_token, refresh_token=refresh_token, user_id=result.id
-        )
+        _, refresh_token = await self.issue_tokens(result.id)
 
         # subscribe to webhook
         for page in user.accounts.data:
@@ -88,8 +87,29 @@ class AuthService:
                 )
             )
 
-        return {
-            "message": "Facebook callback handled successfully",
-            "access_token": access_token,
-            "refresh_token": refresh_token,
-        }
+        return refresh_token
+
+    async def issue_tokens(self, user_id: uuid.UUID) -> tuple[str, str]:
+        access_token = create_access_token(user_id)
+        refresh_token = create_refresh_token(user_id)
+        await self.auth_repo.save_tokens(user_id, access_token, hash_token(refresh_token))
+        return access_token, refresh_token
+
+    async def refresh(self, refresh_token: str) -> tuple[str, str]:
+        payload = decode_refresh_token(refresh_token)
+        session = await self.auth_repo.get_by_refresh_hash(hash_token(refresh_token))
+
+        if not payload or not session or str(session.user_id) != payload.get("sub"):
+            raise UnauthorizedError("Session expired, log in again")
+
+        user = await self.user_repo.get_user_by_id(session.user_id)
+        if not user or not user.is_active:
+            raise UnauthorizedError("Session expired, log in again")
+
+        await self.auth_repo.delete(session)
+        return await self.issue_tokens(user.id)
+
+    async def logout(self, refresh_token: str) -> None:
+        session = await self.auth_repo.get_by_refresh_hash(hash_token(refresh_token))
+        if session:
+            await self.auth_repo.delete(session)

@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
 from app.core.config import get_settings
+from app.modules.facebook.webhook.dependencies import verify_meta_signature
 from app.modules.facebook.webhook.schemas import WebhookPayloadSchema
 from app.workers.tasks.facebook import reply_to_page_message_task
 
@@ -25,7 +26,7 @@ async def verify_callback(req: Request):
 
 
 # webhook callback endpoint
-@router.post("/")
+@router.post("/", dependencies=[Depends(verify_meta_signature)])
 async def webhook_callback(payload: WebhookPayloadSchema):
     if payload.object != "page":
         raise HTTPException(status_code=404, detail="Unsupported object")

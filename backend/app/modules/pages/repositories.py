@@ -1,3 +1,5 @@
+import uuid
+
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,8 +43,14 @@ class PagesRepository:
         result = await self.db_session.execute(stmt)
         return result.scalar_one_or_none()
 
-    # TODO:
-    # - get page by id
-    # - get products
-    # - get access_token
-    # -
+    # the page only if it belongs to this user
+    async def get_user_page(self, page_id: uuid.UUID, user_id: uuid.UUID) -> Pages | None:
+        stmt = select(Pages).where(Pages.id == page_id, Pages.user_id == user_id)
+        result = await self.db_session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def list_user_pages(self, user_id: uuid.UUID) -> list[Pages]:
+        stmt = select(Pages).where(Pages.user_id == user_id).order_by(Pages.name)
+        result = await self.db_session.execute(stmt)
+        return list(result.scalars().all())
+

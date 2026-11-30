@@ -8,6 +8,7 @@ from app.db.base import Base, TimeStampMixin
 
 if TYPE_CHECKING:
     from app.modules.customers.models import Customer
+    from app.modules.knowledge.models import KnowledgeEntry
     from app.modules.orders.models import Order
     from app.modules.products.models import Product
     from app.modules.users.models import User
@@ -27,5 +28,8 @@ class Pages(Base, TimeStampMixin):
         back_populates="page", cascade="all, delete-orphan"
     )
     customers: Mapped[list["Customer"]] = relationship(
+        back_populates="page", cascade="all, delete-orphan"
+    )
+    knowledge_entries: Mapped[list["KnowledgeEntry"]] = relationship(
         back_populates="page", cascade="all, delete-orphan"
     )

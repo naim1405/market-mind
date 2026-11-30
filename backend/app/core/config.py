@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     META_APP_CONFIG_ID: str
     META_WEBHOOK_TOKEN: str
 
+    FRONTEND_URL: str = "http://localhost:3000"
+
     # jwt
     JWT_SECRET: SecretStr = Field(min_length=32)
     JWT_REFRESH_SECRET: SecretStr = Field(min_length=32)
