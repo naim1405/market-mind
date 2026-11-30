@@ -21,3 +21,10 @@ class BadRequestError(AppError):
     def __init__(self, message: str):
         self.message = message
         super().__init__(self.message)
+
+
+class UnauthorizedError(AppError):
+    """Raised when the request has no valid access token."""
+    def __init__(self, message: str = "Not authenticated"):
+        self.message = message
+        super().__init__(self.message)
