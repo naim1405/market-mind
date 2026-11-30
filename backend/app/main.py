@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from app.api.v1.router import api_router
@@ -29,6 +30,14 @@ async def lifespan(app: FastAPI):
     await http_client.aclose()
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
+# credentials: the dashboard must send the refresh cookie to /auth/refresh
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.FRONTEND_URL],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 register_exception_handlers(app)
 app.include_router(api_router)
 
