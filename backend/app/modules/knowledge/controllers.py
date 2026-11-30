@@ -1,0 +1,59 @@
+import uuid
+
+from fastapi import APIRouter, Query, status
+
+from app.modules.knowledge.dependencies import KnowledgeServiceDep
+from app.modules.knowledge.schemas import (
+    KnowledgeEntryCreate,
+    KnowledgeEntryResponse,
+    KnowledgeEntryUpdate,
+)
+from app.modules.pages.dependencies import PageIdDep
+
+router = APIRouter(prefix="/pages/{page_id}/knowledge", tags=["knowledge"])
+
+
+@router.post(
+    "/", response_model=KnowledgeEntryResponse, status_code=status.HTTP_201_CREATED
+)
+async def create_entry(
+    page_id: PageIdDep, data: KnowledgeEntryCreate, service: KnowledgeServiceDep
+):
+    return await service.create_entry(page_id, data)
+
+
+@router.get("/", response_model=list[KnowledgeEntryResponse])
+async def list_entries(
+    page_id: PageIdDep,
+    service: KnowledgeServiceDep,
+    always_include: bool | None = None,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    return await service.list_entries(
+        page_id, always_include=always_include, limit=limit, offset=offset
+    )
+
+
+@router.get("/{entry_id}", response_model=KnowledgeEntryResponse)
+async def get_entry(
+    page_id: PageIdDep, entry_id: uuid.UUID, service: KnowledgeServiceDep
+):
+    return await service.get_entry(page_id, entry_id)
+
+
+@router.patch("/{entry_id}", response_model=KnowledgeEntryResponse)
+async def update_entry(
+    page_id: PageIdDep,
+    entry_id: uuid.UUID,
+    data: KnowledgeEntryUpdate,
+    service: KnowledgeServiceDep,
+):
+    return await service.update_entry(page_id, entry_id, data)
+
+
+@router.delete("/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_entry(
+    page_id: PageIdDep, entry_id: uuid.UUID, service: KnowledgeServiceDep
+):
+    await service.delete_entry(page_id, entry_id)
