@@ -81,3 +81,20 @@ async def test_other_users_page_is_404(client, db_session):
     assert res.json() == {"detail": "Page not found."}
     # a page id that doesn't exist looks exactly the same
     assert (await client.get(url(uuid.uuid4()))).json() == res.json()
+
+
+async def test_my_pages_lists_only_mine_without_tokens(client, page, db_session):
+    stranger = User(email="x@example.com", name="X", facebook_id="fb-user-3")
+    db_session.add(stranger)
+    await db_session.flush()
+    db_session.add(Pages(facebook_id="fb-page-3", name="Theirs", access_token="t", user_id=stranger.id))
+    await db_session.flush()
+
+    res = await client.get("/api/v1/me/pages/")
+    assert res.status_code == 200
+    assert [p["id"] for p in res.json()] == [str(page.id)]
+    assert "access_token" not in res.json()[0]
+
+
+async def test_my_pages_needs_login(anon_client):
+    assert (await anon_client.get("/api/v1/me/pages/")).status_code == 401
