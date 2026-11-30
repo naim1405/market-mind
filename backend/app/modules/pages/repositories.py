@@ -49,7 +49,8 @@ class PagesRepository:
         result = await self.db_session.execute(stmt)
         return result.scalar_one_or_none()
 
-    # TODO:
-    # - get products
-    # - get access_token
-    # -
+    async def list_user_pages(self, user_id: uuid.UUID) -> list[Pages]:
+        stmt = select(Pages).where(Pages.user_id == user_id).order_by(Pages.name)
+        result = await self.db_session.execute(stmt)
+        return list(result.scalars().all())
+
