@@ -1,3 +1,5 @@
+import uuid
+
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,3 +35,6 @@ class UserRepository:
         result = await self.db_session.execute(stmt)
 
         return result.scalar_one()
+
+    async def get_user_by_id(self, user_id: uuid.UUID) -> User | None:
+        return await self.db_session.get(User, user_id)
