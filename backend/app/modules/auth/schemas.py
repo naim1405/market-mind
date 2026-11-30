@@ -1,15 +1,15 @@
 import uuid
 
-from pydantic import Basemodel
+from pydantic import BaseModel
 
 
-class AuthSchema(Basemodel):
+class AuthSchema(BaseModel):
     user_id: uuid.UUID
     access_token: str
     refresh_token: str | None
     expires_in: int | None
 
 
-class Token(Basemodel):
+class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
