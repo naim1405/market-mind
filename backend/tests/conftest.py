@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 import app.db.all_models  # noqa: F401  registers every table on Base.metadata
 from app.core.config import get_settings
+from app.core.security import create_access_token
 from app.db.base import Base
 from app.db.session import get_session
 from app.main import app
@@ -68,7 +69,7 @@ async def db_session(engine):
 
 
 @pytest.fixture
-async def client(db_session):
+async def anon_client(db_session):
     async def override_get_session():
         yield db_session
 
@@ -76,6 +77,13 @@ async def client(db_session):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
     app.dependency_overrides.clear()
+
+
+# logged in as the page fixture's owner, with a real token so the auth path is exercised
+@pytest.fixture
+async def client(anon_client, page):
+    anon_client.headers["Authorization"] = f"Bearer {create_access_token(page.user_id)}"
+    return anon_client
 
 
 @pytest.fixture
