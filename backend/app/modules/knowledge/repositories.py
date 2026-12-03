@@ -3,7 +3,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.knowledge.models import KnowledgeEntry
+from app.modules.knowledge.models import KnowledgeEntry, KnowledgeType
 
 
 class KnowledgeRepository:
@@ -12,8 +12,9 @@ class KnowledgeRepository:
 
     async def create_entry(self, data: dict) -> KnowledgeEntry:
         entry = KnowledgeEntry(**data)
-        self.db_session.add(entry)
-        await self.db_session.flush()
+        # savepoint: a unique-index conflict rolls back this insert, not the whole session
+        async with self.db_session.begin_nested():
+            self.db_session.add(entry)
         await self.db_session.refresh(entry)
         return entry
 
@@ -23,11 +24,14 @@ class KnowledgeRepository:
     async def list_entries(
         self,
         page_id: uuid.UUID,
+        type: KnowledgeType | None = None,
         always_include: bool | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> list[KnowledgeEntry]:
         stmt = select(KnowledgeEntry).where(KnowledgeEntry.page_id == page_id)
+        if type is not None:
+            stmt = stmt.where(KnowledgeEntry.type == type)
         if always_include is not None:
             stmt = stmt.where(KnowledgeEntry.always_include == always_include)
         stmt = (
@@ -37,10 +41,9 @@ class KnowledgeRepository:
         return list(result.scalars().all())
 
     async def update_entry(self, entry: KnowledgeEntry, data: dict) -> KnowledgeEntry:
-        for field, value in data.items():
-            setattr(entry, field, value)
-        await self.db_session.flush()
-        # updated_at is set by the db on update; reload it so the response can read it
+        async with self.db_session.begin_nested():
+            for field, value in data.items():
+                setattr(entry, field, value)
         await self.db_session.refresh(entry)
         return entry
 

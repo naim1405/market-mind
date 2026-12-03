@@ -1,9 +1,22 @@
 import uuid
 
-from app.core.exceptions.errors import NotFoundError
-from app.modules.knowledge.models import KnowledgeEntry
+from sqlalchemy.exc import IntegrityError
+
+from app.core.exceptions.errors import BadRequestError, ConflictError, NotFoundError
+from app.modules.knowledge.models import KnowledgeEntry, KnowledgeType
 from app.modules.knowledge.repositories import KnowledgeRepository
-from app.modules.knowledge.schemas import KnowledgeEntryCreate, KnowledgeEntryUpdate
+from app.modules.knowledge.schemas import (
+    CONTENT_MAX,
+    KnowledgeEntryCreate,
+    KnowledgeEntryUpdate,
+)
+
+
+def check_content_length(type: KnowledgeType, content: str) -> None:
+    if len(content) > CONTENT_MAX[type]:
+        raise BadRequestError(
+            f"{type.value} content can be at most {CONTENT_MAX[type]} characters."
+        )
 
 
 class KnowledgeService:
@@ -13,9 +26,14 @@ class KnowledgeService:
     async def create_entry(
         self, page_id: uuid.UUID, data: KnowledgeEntryCreate
     ) -> KnowledgeEntry:
-        return await self.knowledge_repo.create_entry(
-            {**data.model_dump(), "page_id": page_id}
-        )
+        check_content_length(data.type, data.content)
+        try:
+            return await self.knowledge_repo.create_entry(
+                {**data.model_dump(), "page_id": page_id}
+            )
+        except IntegrityError:
+            # partial unique index: one of each policy per page
+            raise ConflictError(f"{data.type.value} for this page")
 
     async def get_entry(
         self, page_id: uuid.UUID, entry_id: uuid.UUID
@@ -32,9 +50,13 @@ class KnowledgeService:
         self, page_id: uuid.UUID, entry_id: uuid.UUID, data: KnowledgeEntryUpdate
     ) -> KnowledgeEntry:
         entry = await self.get_entry(page_id, entry_id)
-        return await self.knowledge_repo.update_entry(
-            entry, data.model_dump(exclude_unset=True)
-        )
+        changes = data.model_dump(exclude_unset=True, exclude_none=True)
+        new_type = KnowledgeType(changes.get("type", entry.type))
+        check_content_length(new_type, changes.get("content", entry.content))
+        try:
+            return await self.knowledge_repo.update_entry(entry, changes)
+        except IntegrityError:
+            raise ConflictError(f"{new_type.value} for this page")
 
     async def delete_entry(self, page_id: uuid.UUID, entry_id: uuid.UUID) -> None:
         entry = await self.get_entry(page_id, entry_id)

@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, Query, status
 
 from app.modules.knowledge.dependencies import KnowledgeServiceDep
+from app.modules.knowledge.models import KnowledgeType
 from app.modules.knowledge.schemas import (
     KnowledgeEntryCreate,
     KnowledgeEntryResponse,
@@ -26,12 +27,13 @@ async def create_entry(
 async def list_entries(
     page_id: PageIdDep,
     service: KnowledgeServiceDep,
+    type: KnowledgeType | None = None,
     always_include: bool | None = None,
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
     return await service.list_entries(
-        page_id, always_include=always_include, limit=limit, offset=offset
+        page_id, type=type, always_include=always_include, limit=limit, offset=offset
     )
 
 
