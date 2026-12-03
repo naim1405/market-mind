@@ -71,7 +71,7 @@ class KnowledgeService:
 
     async def ingest_entry(self, entry_id: uuid.UUID) -> None:
         assert self.embedding_client is not None
-        entry = await self.knowledge_repo.get_entry_by_id(entry_id)
+        entry = await self.knowledge_repo.get_entry_for_update(entry_id)
 
         if entry is None:
             return

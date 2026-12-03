@@ -21,6 +21,11 @@ class KnowledgeRepository:
     async def get_entry_by_id(self, entry_id: uuid.UUID) -> KnowledgeEntry | None:
         return await self.db_session.get(KnowledgeEntry, entry_id)
 
+    async def get_entry_for_update(self, entry_id: uuid.UUID) -> KnowledgeEntry | None:
+        # row lock: concurrent ingests of one entry run one after another, so the last edit wins
+        stmt = select(KnowledgeEntry).where(KnowledgeEntry.id == entry_id).with_for_update()
+        return await self.db_session.scalar(stmt)
+
     async def list_entries(
         self,
         page_id: uuid.UUID,
