@@ -1,9 +1,9 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.knowledge.models import KnowledgeEntry, KnowledgeType
+from app.modules.knowledge.models import KnowledgeChunk, KnowledgeEntry, KnowledgeType
 
 
 class KnowledgeRepository:
@@ -50,3 +50,57 @@ class KnowledgeRepository:
     async def delete_entry(self, entry: KnowledgeEntry) -> None:
         await self.db_session.delete(entry)
         await self.db_session.flush()
+
+    # ---------- chunks ----------
+
+    @staticmethod
+    def _chunk_source(entry_id: uuid.UUID | None, product_id: uuid.UUID | None):
+        if (entry_id is None) == (product_id is None):
+            raise ValueError("pass exactly one of entry_id or product_id")
+        if entry_id is not None:
+            return KnowledgeChunk.entry_id == entry_id
+        return KnowledgeChunk.product_id == product_id
+
+    async def replace_chunks(
+        self,
+        page_id: uuid.UUID,
+        chunks: list[tuple[str, list[float]]],
+        entry_id: uuid.UUID | None = None,
+        product_id: uuid.UUID | None = None,
+    ) -> list[KnowledgeChunk]:
+        """Swap a source's chunks for `chunks` (content, embedding) in order.
+        Delete + insert, so re-running it for the same source is safe."""
+        source = self._chunk_source(entry_id, product_id)
+        rows = [
+            KnowledgeChunk(
+                page_id=page_id,
+                entry_id=entry_id,
+                product_id=product_id,
+                chunk_index=i,
+                content=content,
+                embedding=embedding,
+            )
+            for i, (content, embedding) in enumerate(chunks)
+        ]
+        # savepoint: readers never see the source with half its chunks
+        async with self.db_session.begin_nested():
+            await self.db_session.execute(delete(KnowledgeChunk).where(source))
+            self.db_session.add_all(rows)
+        return rows
+
+    async def list_chunks(
+        self, entry_id: uuid.UUID | None = None, product_id: uuid.UUID | None = None
+    ) -> list[KnowledgeChunk]:
+        stmt = (
+            select(KnowledgeChunk)
+            .where(self._chunk_source(entry_id, product_id))
+            .order_by(KnowledgeChunk.chunk_index)
+        )
+        return list((await self.db_session.scalars(stmt)).all())
+
+    async def delete_chunks(
+        self, entry_id: uuid.UUID | None = None, product_id: uuid.UUID | None = None
+    ) -> None:
+        await self.db_session.execute(
+            delete(KnowledgeChunk).where(self._chunk_source(entry_id, product_id))
+        )
