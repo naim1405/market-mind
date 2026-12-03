@@ -3,10 +3,10 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Numeric, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.base import Base, TimeStampMixin
+from app.db.base import Base, TimeStampMixin, str_enum
 
 if TYPE_CHECKING:
     from app.modules.customers.models import Customer
@@ -29,16 +29,6 @@ class DeliveryZone(StrEnum):
     OUTSIDE_DHAKA = "outside_dhaka"
 
 
-def _str_enum(enum: type[StrEnum]) -> Enum:
-    # varchar + check constraint instead of a native pg enum, so adding values needs no ALTER TYPE
-    return Enum(
-        enum,
-        native_enum=False,
-        length=30,
-        values_callable=lambda e: [m.value for m in e],
-    )
-
-
 class Order(Base, TimeStampMixin):
     __tablename__ = "orders"
 
@@ -48,7 +38,7 @@ class Order(Base, TimeStampMixin):
     )
     page: Mapped["Pages"] = relationship(back_populates="orders")
     status: Mapped[OrderStatus] = mapped_column(
-        _str_enum(OrderStatus), index=True, nullable=False, default=OrderStatus.CONFIRMED
+        str_enum(OrderStatus), index=True, nullable=False, default=OrderStatus.CONFIRMED
     )
 
     customer_id: Mapped[uuid.UUID] = mapped_column(
@@ -62,7 +52,7 @@ class Order(Base, TimeStampMixin):
     note: Mapped[str | None] = mapped_column(Text)
 
     delivery_zone: Mapped[DeliveryZone] = mapped_column(
-        _str_enum(DeliveryZone), nullable=False
+        str_enum(DeliveryZone), nullable=False
     )
     delivery_charge: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     # items subtotal + delivery charge, stored so later price changes don't alter it
