@@ -5,9 +5,12 @@ from taskiq import TaskiqDepends
 
 from app.core.http import http_client
 from app.db.session import SessionLocal
+from app.integrations.embeddings.dependencies import get_embedding_client
 from app.modules.customers.repositories import CustomerRepository
 from app.modules.facebook.client import FacebookClient
 from app.modules.facebook.webhook.services import WebhookService
+from app.modules.knowledge.repositories import KnowledgeRepository
+from app.modules.knowledge.services import KnowledgeService
 from app.modules.messages.repositories import MessageRepository
 from app.modules.orders.repositories import OrderRepository
 from app.modules.orders.services import OrderService
@@ -48,3 +51,13 @@ def get_webhook_service(
             OrderRepository(session), product_repo, customer_repo
         ),
     )
+
+
+def get_knowledge_repo(session: WorkerSessionDep) -> KnowledgeRepository:
+    return KnowledgeRepository(session)
+
+
+def get_knowledge_service(
+    knowledge_repo: Annotated[KnowledgeRepository, TaskiqDepends(get_knowledge_repo)],
+) -> KnowledgeService:
+    return KnowledgeService(knowledge_repo, embedding_client=get_embedding_client())
