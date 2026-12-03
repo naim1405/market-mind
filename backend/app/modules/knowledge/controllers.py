@@ -29,7 +29,7 @@ async def create_entry(
 
     # - schedule bg embedding
     await session.commit()  # commit the changes made by the service before scheduling embedding task
-    await ingest_entry_task.kiq(entry_id=str(result.id))
+    await ingest_entry_task.kiq(entry_id=result.id)
 
     return result
 
