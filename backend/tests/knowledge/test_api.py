@@ -7,7 +7,7 @@ from app.modules.users.models import User
 
 pytestmark = pytest.mark.anyio
 
-ENTRY = {"title": "Cash on delivery?", "content": "Yes, COD all over Bangladesh."}
+ENTRY = {"type": "faq", "title": "Cash on delivery?", "content": "Yes, COD all over Bangladesh."}
 
 
 def url(page_id, entry_id=None):
@@ -29,7 +29,13 @@ async def test_create_defaults_always_include_to_false(client, page):
 
 @pytest.mark.parametrize(
     "override",
-    [{"title": ""}, {"content": ""}, {"title": "x" * 201}, {"content": "x" * 2001}],
+    [
+        {"title": ""},
+        {"content": ""},
+        {"title": "x" * 201},
+        {"content": "x" * 20001},
+        {"type": "product"},
+    ],
 )
 async def test_create_rejects_invalid_body(client, page, override):
     assert (await client.post(url(page.id), json={**ENTRY, **override})).status_code == 422
@@ -86,3 +92,36 @@ async def test_another_owners_page_is_404(client, db_session):
     await db_session.flush()
 
     assert (await client.post(url(their_page.id), json=ENTRY)).status_code == 404
+
+
+async def test_content_cap_depends_on_type(client, page):
+    long = "x" * 5000
+    assert (await client.post(url(page.id), json={**ENTRY, "content": long})).status_code == 400
+    policy = await create(client, page, type="return_policy", content=long)
+
+    # turning a long policy into a faq would break the faq cap
+    res = await client.patch(url(page.id, policy["id"]), json={"type": "faq"})
+    assert res.status_code == 400
+
+
+async def test_one_policy_of_each_type_per_page(client, page):
+    first = await create(client, page, type="return_policy")
+    dup = await client.post(url(page.id), json={**ENTRY, "type": "return_policy"})
+    assert dup.status_code == 409
+
+    # many faqs are fine, and a faq can't be turned into a second return policy
+    faq = await create(client, page)
+    await create(client, page)
+    res = await client.patch(url(page.id, faq["id"]), json={"type": "return_policy"})
+    assert res.status_code == 409
+
+    # deleting the policy frees the slot
+    await client.delete(url(page.id, first["id"]))
+    assert (await client.patch(url(page.id, faq["id"]), json={"type": "return_policy"})).status_code == 200
+
+
+async def test_list_filters_by_type(client, page):
+    policy = await create(client, page, type="shipping_policy")
+    await create(client, page)
+    res = await client.get(url(page.id), params={"type": "shipping_policy"})
+    assert [e["id"] for e in res.json()] == [policy["id"]]

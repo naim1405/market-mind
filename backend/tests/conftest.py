@@ -7,6 +7,7 @@ os.environ["DB_NAME"] = "market_mind_ai_test"
 import asyncpg
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 import app.db.all_models  # noqa: F401  registers every table on Base.metadata
@@ -49,6 +50,7 @@ async def engine():
     await _create_test_database()
     engine = create_async_engine(settings.DATABASE_URL)
     async with engine.begin() as conn:
+        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
     yield engine
