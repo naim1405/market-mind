@@ -46,7 +46,8 @@ class Settings(BaseSettings):
     AI_MODEL:str="gemini-3.5-flash-lite"
 
     # embedder
-    EMBEDDINGS_URL="http://127.0.0.1:8090"
+    EMBEDDINGS_URL: str = "http://127.0.0.1:8090"
+    EMBEDDING_DIM: int = 768
 
     # redis
     #
