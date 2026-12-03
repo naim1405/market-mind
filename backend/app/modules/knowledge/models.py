@@ -1,9 +1,11 @@
 import uuid
 from typing import TYPE_CHECKING
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.config import get_settings
 from app.db.base import Base, TimeStampMixin
 
 if TYPE_CHECKING:
@@ -24,3 +26,7 @@ class KnowledgeEntry(Base, TimeStampMixin):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     # core policies (COD, delivery, returns) the AI always gets; the rest is looked up
     always_include: Mapped[bool] = mapped_column(nullable=False, server_default="false")
+    # embeddings
+    embedding: Mapped[list[float]] = mapped_column(
+        Vector(dim=get_settings().EMBEDDING_DIM)
+    )
