@@ -1,0 +1,14 @@
+services:
+  embedder:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.9.4
+    container_name: market-mind-embedder
+    restart: unless-stopped
+    command: --model-id unsloth/embeddinggemma-300m
+    ports:
+      - "8090:80"
+    volumes:
+      - market-mind-hf-cache:/data
+
+
+volumes:
+  market-mind-hf-cache:
