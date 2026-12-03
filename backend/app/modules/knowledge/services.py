@@ -1,8 +1,10 @@
 import uuid
 
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions.errors import BadRequestError, ConflictError, NotFoundError
+from app.integrations.embeddings.client import EmbeddingClient
 from app.modules.knowledge.models import KnowledgeEntry, KnowledgeType
 from app.modules.knowledge.repositories import KnowledgeRepository
 from app.modules.knowledge.schemas import (
@@ -20,8 +22,13 @@ def check_content_length(type: KnowledgeType, content: str) -> None:
 
 
 class KnowledgeService:
-    def __init__(self, knowledge_repo: KnowledgeRepository):
+    def __init__(
+        self,
+        knowledge_repo: KnowledgeRepository,
+        embedding_client: EmbeddingClient | None = None,
+    ):
         self.knowledge_repo = knowledge_repo
+        self.embedding_client = embedding_client
 
     async def create_entry(
         self, page_id: uuid.UUID, data: KnowledgeEntryCreate
@@ -61,3 +68,41 @@ class KnowledgeService:
     async def delete_entry(self, page_id: uuid.UUID, entry_id: uuid.UUID) -> None:
         entry = await self.get_entry(page_id, entry_id)
         await self.knowledge_repo.delete_entry(entry)
+
+    async def ingest_entry(self, entry_id: uuid.UUID) -> None:
+        assert self.embedding_client is not None
+        entry = await self.knowledge_repo.get_entry_by_id(entry_id)
+
+        if entry is None:
+            return
+
+        all_embeddings: list[tuple[str, list[float]]] = []
+        SPLIT_TYPES = {
+            KnowledgeType.RETURN_POLICY,
+            KnowledgeType.PRIVACY_POLICY,
+            KnowledgeType.SHIPPING_POLICY,
+        }
+
+        if entry.type in SPLIT_TYPES:
+            splitter = RecursiveCharacterTextSplitter(
+                chunk_size=1000,
+                chunk_overlap=150,
+                separators=["\n\n", "\n", "।", ". ", " ", ""],
+            )
+            chunks: list[str] = splitter.split_text(entry.content)
+            for chunk in chunks:
+                text_embeddings = await self.embedding_client.embed_document(
+                    title=entry.title, text=chunk
+                )
+                all_embeddings.append((f"{entry.title}\n{chunk}", text_embeddings))
+        else:
+            embeddings = await self.embedding_client.embed_document(
+                title=entry.title, text=entry.content
+            )
+            all_embeddings = [(f"{entry.title}\n{entry.content}", embeddings)]
+
+        await self.knowledge_repo.replace_chunks(
+            page_id=entry.page_id,
+            entry_id=entry.id,
+            chunks=all_embeddings,
+        )

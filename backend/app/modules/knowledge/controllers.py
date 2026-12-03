@@ -2,6 +2,7 @@ import uuid
 
 from fastapi import APIRouter, Query, status
 
+from app.db.session import SessionDep
 from app.modules.knowledge.dependencies import KnowledgeServiceDep
 from app.modules.knowledge.models import KnowledgeType
 from app.modules.knowledge.schemas import (
@@ -10,6 +11,7 @@ from app.modules.knowledge.schemas import (
     KnowledgeEntryUpdate,
 )
 from app.modules.pages.dependencies import PageIdDep
+from app.workers.tasks.embeddings import ingest_entry_task
 
 router = APIRouter(prefix="/pages/{page_id}/knowledge", tags=["knowledge"])
 
@@ -18,9 +20,18 @@ router = APIRouter(prefix="/pages/{page_id}/knowledge", tags=["knowledge"])
     "/", response_model=KnowledgeEntryResponse, status_code=status.HTTP_201_CREATED
 )
 async def create_entry(
-    page_id: PageIdDep, data: KnowledgeEntryCreate, service: KnowledgeServiceDep
+    page_id: PageIdDep,
+    data: KnowledgeEntryCreate,
+    service: KnowledgeServiceDep,
+    session: SessionDep,
 ):
-    return await service.create_entry(page_id, data)
+    result = await service.create_entry(page_id, data)
+
+    # - schedule bg embedding
+    await session.commit()  # commit the changes made by the service before scheduling embedding task
+    await ingest_entry_task.kiq(entry_id=str(result.id))
+
+    return result
 
 
 @router.get("/", response_model=list[KnowledgeEntryResponse])
