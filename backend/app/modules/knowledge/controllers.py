@@ -13,6 +13,8 @@ from app.modules.knowledge.schemas import (
 from app.modules.pages.dependencies import PageIdDep
 from app.workers.tasks.embeddings import ingest_entry_task
 
+REINGEST_FIELDS = {"title", "content", "type"}
+
 router = APIRouter(prefix="/pages/{page_id}/knowledge", tags=["knowledge"])
 
 
@@ -61,8 +63,14 @@ async def update_entry(
     entry_id: uuid.UUID,
     data: KnowledgeEntryUpdate,
     service: KnowledgeServiceDep,
+    session: SessionDep,
 ):
-    return await service.update_entry(page_id, entry_id, data)
+    entry = await service.update_entry(page_id, entry_id, data)
+    await session.commit()  # the worker must see the new content
+    # only these change the chunks; always_include doesn't
+    if data.model_fields_set & REINGEST_FIELDS:
+        await ingest_entry_task.kiq(entry_id=entry.id)
+    return entry
 
 
 @router.delete("/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
