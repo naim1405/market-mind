@@ -61,3 +61,52 @@ async def test_chunk_methods_need_exactly_one_source(db_session):
     repo = KnowledgeRepository(db_session)
     with pytest.raises(ValueError):
         await repo.list_chunks()
+
+
+class FakeEmbeddings:
+    def __init__(self):
+        self.calls: list[tuple[str, str]] = []
+
+    async def embed_document(self, title: str, text: str) -> list[float]:
+        self.calls.append((title, text))
+        return VECTOR
+
+
+async def ingest(db_session, page, **fields):
+    from app.modules.knowledge.services import KnowledgeService
+
+    entry = KnowledgeEntry(page_id=page.id, **fields)
+    db_session.add(entry)
+    await db_session.flush()
+    fake = FakeEmbeddings()
+    repo = KnowledgeRepository(db_session)
+    await KnowledgeService(repo, embedding_client=fake).ingest_entry(entry.id)
+    return fake, await repo.list_chunks(entry_id=entry.id)
+
+
+async def test_ingest_keeps_a_faq_whole(db_session, page):
+    answer = "Yes. " * 300  # longer than a policy chunk, still one chunk
+    fake, chunks = await ingest(db_session, page, type=KnowledgeType.FAQ, title="COD?", content=answer)
+    assert fake.calls == [("COD?", answer)]
+    assert [c.content for c in chunks] == [f"COD?\n{answer}"]
+
+
+async def test_ingest_splits_a_policy_and_titles_every_chunk(db_session, page):
+    content = "\n\n".join(f"Rule {i}. " + "Items must be unused. " * 30 for i in range(5))
+    fake, chunks = await ingest(
+        db_session, page, type=KnowledgeType.RETURN_POLICY, title="Return policy", content=content
+    )
+    assert len(chunks) > 1
+    assert [c.chunk_index for c in chunks] == list(range(len(chunks)))
+    assert all(title == "Return policy" for title, _ in fake.calls)
+    assert all(c.content.startswith("Return policy\n") and len(c.content) <= 1000 + 20 for c in chunks)
+
+
+async def test_ingest_of_a_deleted_entry_is_a_no_op(db_session):
+    import uuid
+
+    from app.modules.knowledge.services import KnowledgeService
+
+    fake = FakeEmbeddings()
+    await KnowledgeService(KnowledgeRepository(db_session), embedding_client=fake).ingest_entry(uuid.uuid4())
+    assert fake.calls == []
