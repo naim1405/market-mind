@@ -125,3 +125,21 @@ async def test_list_filters_by_type(client, page):
     await create(client, page)
     res = await client.get(url(page.id), params={"type": "shipping_policy"})
     assert [e["id"] for e in res.json()] == [policy["id"]]
+
+
+async def test_update_reingests_only_when_chunks_change(client, page, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from app.modules.knowledge import controllers
+
+    kiq = AsyncMock()
+    monkeypatch.setattr(controllers.ingest_entry_task, "kiq", kiq)
+    entry = await create(client, page)
+    kiq.reset_mock()
+
+    await client.patch(url(page.id, entry["id"]), json={"always_include": True})
+    kiq.assert_not_awaited()
+
+    res = await client.patch(url(page.id, entry["id"]), json={"content": "New answer"})
+    assert res.status_code == 200
+    kiq.assert_awaited_once_with(entry_id=uuid.UUID(entry["id"]))
