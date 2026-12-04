@@ -4,21 +4,25 @@ from decimal import Decimal
 
 from sqlalchemy.exc import IntegrityError
 
-from app.core.exceptions.errors import BadRequestError, ConflictError, NotFoundError
+from app.core.exceptions.errors import (
+    AppError,
+    BadRequestError,
+    ConflictError,
+    NotFoundError,
+)
 from app.modules.customers.models import Customer
 from app.modules.customers.repositories import CustomerRepository
+from app.modules.delivery.repositories import DeliveryRepository
 from app.modules.orders.models import DeliveryZone, Order, OrderStatus
 from app.modules.orders.repositories import OrderRepository
-from app.modules.orders.schemas import OrderCreate, OrderItemCreate, OrderUpdate
+from app.modules.orders.schemas import (
+    BulkStatusResult,
+    OrderCreate,
+    OrderItemCreate,
+    OrderUpdate,
+)
 from app.modules.products.repositories import ProductRepository
 from app.modules.products.services import lowest_allowed_price
-
-# shortcut: same rates for every page, move to per-page settings when shops need their own
-DELIVERY_CHARGES = {
-    DeliveryZone.INSIDE_DHAKA: Decimal("60.00"),
-    DeliveryZone.SUB_DHAKA: Decimal("100.00"),
-    DeliveryZone.OUTSIDE_DHAKA: Decimal("120.00"),
-}
 
 # match the db's NUMERIC(12, 2) so a fresh order serializes like a reloaded one
 CENTS = Decimal("0.01")
@@ -47,12 +51,12 @@ class OrderService:
         order_repo: OrderRepository,
         product_repo: ProductRepository,
         customer_repo: CustomerRepository,
+        delivery_repo: DeliveryRepository,
     ):
         self.order_repo = order_repo
-        # needed to price items against the floor and deduct stock
         self.product_repo = product_repo
-        # to find or create the customer an order belongs to
         self.customer_repo = customer_repo
+        self.delivery_repo = delivery_repo
 
     async def quote_order(
         self,
@@ -66,8 +70,10 @@ class OrderService:
         for line in priced:
             if line["product"].stock_qty < line["quantity"]:
                 raise BadRequestError(f"Not enough stock for {line['product'].name}")
-        subtotal = sum(line["unit_price"] * line["quantity"] for line in priced)
-        delivery_charge = DELIVERY_CHARGES[delivery_zone]
+        subtotal = sum(
+            (line["unit_price"] * line["quantity"] for line in priced), Decimal(0)
+        )
+        delivery_charge = await self._delivery_charge(page_id, delivery_zone, subtotal)
         return {
             "items": [
                 {
@@ -109,8 +115,10 @@ class OrderService:
                 }
             )
 
-        delivery_charge = DELIVERY_CHARGES[data.delivery_zone]
-        subtotal = sum(i["unit_price"] * i["quantity"] for i in items)
+        subtotal = sum((i["unit_price"] * i["quantity"] for i in items), Decimal(0))
+        delivery_charge = await self._delivery_charge(
+            page_id, data.delivery_zone, subtotal
+        )
 
         return await self.order_repo.create_order(
             {
@@ -126,6 +134,36 @@ class OrderService:
             },
             items,
         )
+
+    async def _delivery_charge(
+        self, page_id: uuid.UUID, zone: DeliveryZone, subtotal: Decimal
+    ) -> Decimal:
+        found = await self.delivery_repo.get_rate(page_id, zone)
+        if not found:
+            raise BadRequestError("Delivery charges aren't set up for this page yet")
+        rate, free_from = found
+        if free_from is not None and subtotal >= free_from:
+            return Decimal("0.00")
+        return rate.charge
+
+    async def bulk_update_status(
+        self, page_id: uuid.UUID, order_ids: list[uuid.UUID], status: OrderStatus
+    ) -> list[BulkStatusResult]:
+        """Move many orders at once, e.g. the morning's parcels to in transit.
+        Each order succeeds or fails on its own; one bad order doesn't stop the rest."""
+        if status == OrderStatus.BOOKED:
+            # booking needs each parcel's own tracking id
+            raise BadRequestError("Book orders one at a time with their tracking id")
+        results = []
+        for order_id in dict.fromkeys(order_ids):  # drop repeats, keep order
+            try:
+                # savepoint: a failed order (e.g. half-restored stock) leaves nothing behind
+                async with self.order_repo.db_session.begin_nested():
+                    await self.update_order(page_id, order_id, OrderUpdate(status=status))
+                results.append(BulkStatusResult(order_id=order_id, ok=True))
+            except AppError as e:
+                results.append(BulkStatusResult(order_id=order_id, ok=False, error=str(e)))
+        return results
 
     async def get_order(self, page_id: uuid.UUID, order_id: uuid.UUID) -> Order:
         order = await self.order_repo.get_order_by_id(order_id)

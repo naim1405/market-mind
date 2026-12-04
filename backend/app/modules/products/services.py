@@ -4,9 +4,14 @@ from decimal import ROUND_CEILING, Decimal
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions.errors import BadRequestError, ConflictError, NotFoundError
+from app.modules.products.importer import parse_products_csv
 from app.modules.products.models import Product
 from app.modules.products.repositories import ProductRepository
-from app.modules.products.schemas import ProductCreate, ProductUpdate
+from app.modules.products.schemas import (
+    ProductCreate,
+    ProductImportResult,
+    ProductUpdate,
+)
 
 CENTS = Decimal("0.01")
 TAKA = Decimal("1")
@@ -77,3 +82,27 @@ class ProductService:
     async def delete_product(self, page_id: uuid.UUID, product_id: uuid.UUID) -> None:
         product = await self.get_product(page_id, product_id)
         await self.product_repo.delete_product(product)
+
+    async def import_products(
+        self, page_id: uuid.UUID, raw: bytes, dry_run: bool
+    ) -> ProductImportResult:
+        """Upsert products by sku. All or nothing: any bad row and nothing is saved."""
+        parsed = parse_products_csv(raw)
+        existing = await self.product_repo.existing_skus(
+            page_id, [r.product.sku for r in parsed.rows]
+        )
+        save = not dry_run and not parsed.errors
+        if save:
+            for r in parsed.rows:
+                await self.product_repo.upsert_product(
+                    page_id,
+                    r.product.model_dump(),
+                    r.product.model_dump(include=r.provided - {"sku"}),
+                )
+        return ProductImportResult(
+            imported=save,
+            created=sum(r.product.sku not in existing for r in parsed.rows),
+            updated=sum(r.product.sku in existing for r in parsed.rows),
+            errors=parsed.errors,
+            ignored_columns=parsed.ignored_columns,
+        )

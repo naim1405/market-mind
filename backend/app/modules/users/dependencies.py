@@ -5,10 +5,10 @@ from typing import Annotated
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.core.exceptions.errors import UnauthorizedError
+from app.core.exceptions.errors import ForbiddenError, UnauthorizedError
 from app.core.security import decode_access_token
 from app.db.session import SessionDep
-from app.modules.users.models import User
+from app.modules.users.models import User, UserRole
 from app.modules.users.repositories import UserRepository
 from app.modules.users.services import UserService
 
@@ -52,3 +52,17 @@ async def get_current_user(
 
 
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
+
+
+def require_role(role: UserRole):
+    async def check_role(user: CurrentUserDep) -> User:
+        if user.role != role:
+            raise ForbiddenError()
+        return user
+
+    return check_role
+
+
+# shop data (pages, products, orders...) is for shop owners; admin endpoints for platform admins
+ShopOwnerDep = Annotated[User, Depends(require_role(UserRole.SHOP_OWNER))]
+PlatformAdminDep = Annotated[User, Depends(require_role(UserRole.PLATFORM_ADMIN))]

@@ -36,7 +36,6 @@ def test_floor_equal_to_selling_price_is_allowed():
         {"selling_price": "-1"},
         {"stock_qty": -1},
         {"max_discount_pct": "101"},
-        {"image_urls": []},
         {"sku": "x" * 101},
     ],
 )
@@ -45,16 +44,14 @@ def test_create_rejects_invalid(override):
         ProductCreate(**{**VALID, **override})
 
 
-def test_create_requires_images():
+def test_images_are_optional():
     data = {k: v for k, v in VALID.items() if k != "image_urls"}
-    with pytest.raises(ValidationError):
-        ProductCreate(**data)
+    assert ProductCreate(**data).image_urls == []
 
 
-def test_update_allows_partial_and_rejects_empty_images():
+def test_update_allows_partial_and_clearing_images():
     assert ProductUpdate(stock_qty=3).model_dump(exclude_unset=True) == {"stock_qty": 3}
-    with pytest.raises(ValidationError):
-        ProductUpdate(image_urls=[])
+    assert ProductUpdate(image_urls=[]).image_urls == []
 
 
 def test_public_response_hides_margin_fields():

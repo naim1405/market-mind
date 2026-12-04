@@ -3,6 +3,7 @@ import pytest
 from app.integrations.llm.agent import llm_with_tools
 from app.integrations.llm.owner_tools import OWNER_TOOLS, OwnerToolContext
 from app.modules.customers.repositories import CustomerRepository
+from app.modules.delivery.repositories import DeliveryRepository
 from app.modules.messages.models import MessageRole
 from app.modules.messages.repositories import MessageRepository
 from app.modules.orders.repositories import OrderRepository
@@ -24,7 +25,9 @@ def ctx(db_session, page):
         session=db_session,
         page=page,
         product_service=ProductService(product_repo),
-        order_service=OrderService(OrderRepository(db_session), product_repo, customer_repo),
+        order_service=OrderService(
+            OrderRepository(db_session), product_repo, customer_repo, DeliveryRepository(db_session)
+        ),
         customer_repo=customer_repo,
         message_repo=MessageRepository(db_session),
     )

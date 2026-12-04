@@ -93,6 +93,21 @@ class FacebookClient:
 
         return response
 
+    # exchange short lived token with a long lived one
+    async def exchange_long_lived_token(self, user_access_token: str) -> str:
+        settings = get_settings()
+        response = await self.graph_fetch(
+            url=f"{GRAPH_API_BASE}/oauth/access_token",
+            params={
+                "grant_type": "fb_exchange_token",
+                "client_id": settings.META_APP_ID,
+                "client_secret": settings.META_APP_SECRET,
+                "fb_exchange_token": user_access_token,
+            },
+            schema=FacebookCodeVerifyResponseSchema,
+        )
+        return response.access_token
+
     async def subscribe_to_page(
         self,
         page_id: str,

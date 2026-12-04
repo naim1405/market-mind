@@ -68,3 +68,20 @@ class OrderResponse(BaseModel):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class BulkStatusUpdate(BaseModel):
+    order_ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
+    status: OrderStatus
+
+
+class BulkStatusResult(BaseModel):
+    order_id: uuid.UUID
+    ok: bool
+    # why this order couldn't move, e.g. "Cannot change order from delivered to cancelled"
+    error: str | None = None
+
+
+class BulkStatusResponse(BaseModel):
+    updated: int
+    results: list[BulkStatusResult]

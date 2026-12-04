@@ -82,5 +82,39 @@ def decode_refresh_token(token: str) -> dict[str, Any] | None:
         return None
 
 
+# signed oauth state: carries the user across facebook's redirect. The audience claim
+# makes decode_access_token reject it, so a leaked state is never a usable access token.
+STATE_AUDIENCE = "facebook-connect"
+STATE_MINUTES = 10
+
+
+def create_state_token(user_id: str | UUID) -> str:
+    settings = get_settings()
+    now = datetime.now(UTC)
+    payload = {
+        "sub": str(user_id),
+        "aud": STATE_AUDIENCE,
+        "jti": str(uuid.uuid4()),
+        "iat": now,
+        "exp": now + timedelta(minutes=STATE_MINUTES),
+    }
+    return jwt.encode(
+        payload, settings.JWT_SECRET.get_secret_value(), algorithm=settings.JWT_ALGORITHM
+    )
+
+
+def decode_state_token(token: str) -> dict[str, Any] | None:
+    settings = get_settings()
+    try:
+        return jwt.decode(
+            token,
+            settings.JWT_SECRET.get_secret_value(),
+            algorithms=[settings.JWT_ALGORITHM],
+            audience=STATE_AUDIENCE,
+        )
+    except jwt.InvalidTokenError:
+        return None
+
+
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()

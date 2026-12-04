@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.orders.models import Order, OrderItem, OrderStatus
@@ -34,14 +34,30 @@ class OrderRepository:
         self,
         page_id: uuid.UUID,
         status: OrderStatus | None = None,
+        statuses: list[OrderStatus] | None = None,
         customer_id: uuid.UUID | None = None,
         since: datetime | None = None,
+        search: str | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> list[Order]:
         stmt = select(Order).where(Order.page_id == page_id)
         if status:
             stmt = stmt.where(Order.status == status)
+        if statuses:
+            stmt = stmt.where(Order.status.in_(statuses))
+        if search and (term := search.strip().lstrip("#").strip()):
+            # name, or the order number the assistant gives customers (start of the id)
+            matches = [
+                Order.customer_name.icontains(term, autoescape=True),
+                cast(Order.id, String).istartswith(term.lower(), autoescape=True),
+            ]
+            # phones are stored as 01XXXXXXXXX; match any run of 4+ digits, ignoring +88
+            digits = "".join(c for c in term if c.isdigit())
+            if len(digits) >= 4:
+                local = digits[2:] if digits.startswith("880") else digits
+                matches.append(Order.customer_phone.contains(local, autoescape=True))
+            stmt = stmt.where(or_(*matches))
         if customer_id:
             stmt = stmt.where(Order.customer_id == customer_id)
         if since:

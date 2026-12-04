@@ -4,6 +4,8 @@ from decimal import Decimal
 # must be set before the app (and its settings/engine) are imported
 os.environ["DB_NAME"] = "market_mind_ai_test"
 
+from unittest.mock import AsyncMock
+
 import asyncpg
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -16,10 +18,20 @@ from app.core.security import create_access_token
 from app.db.base import Base
 from app.db.session import get_session
 from app.main import app
+from app.modules.delivery.models import DeliveryRate
+from app.modules.orders.models import DeliveryZone
 from app.modules.pages.models import Pages
 from app.modules.users.models import User
+from app.workers.tasks.embeddings import ingest_entry_task
+from app.workers.tasks.facebook import reply_to_page_message_task, subscribe_page_task
 
 settings = get_settings()
+
+DELIVERY_CHARGES = {
+    DeliveryZone.INSIDE_DHAKA: Decimal("60.00"),
+    DeliveryZone.SUB_DHAKA: Decimal("100.00"),
+    DeliveryZone.OUTSIDE_DHAKA: Decimal("120.00"),
+}
 
 
 @pytest.fixture(scope="session")
@@ -71,7 +83,11 @@ async def db_session(engine):
 
 
 @pytest.fixture
-async def anon_client(db_session):
+async def anon_client(db_session, monkeypatch):
+    # tasks would go to Redis; API tests check the endpoint, not the worker
+    for task in (ingest_entry_task, reply_to_page_message_task, subscribe_page_task):
+        monkeypatch.setattr(task, "kiq", AsyncMock())
+
     async def override_get_session():
         yield db_session
 
@@ -93,10 +109,20 @@ async def page(db_session):
     user = User(email="owner@example.com", name="Owner", facebook_id="fb-user-1")
     db_session.add(user)
     await db_session.flush()
+    # a live page with delivery set up, like most tests assume
     page = Pages(
-        facebook_id="fb-page-1", name="Test Shop", access_token="token", user_id=user.id
+        facebook_id="fb-page-1",
+        name="Test Shop",
+        access_token="token",
+        user_id=user.id,
+        assistant_enabled=True,
     )
     db_session.add(page)
+    await db_session.flush()
+    db_session.add_all(
+        DeliveryRate(page_id=page.id, zone=zone, charge=charge, min_days=1, max_days=3)
+        for zone, charge in DELIVERY_CHARGES.items()
+    )
     await db_session.flush()
     return page
 

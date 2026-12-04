@@ -78,6 +78,8 @@ async def test_list_filters(client, page):
 
     assert await names() == {"Cotton Panjabi", "Face Serum"}
     assert await names(keyword="panjabi") == {"Cotton Panjabi"}
+    assert await names(keyword="sk-0") == {"Face Serum"}  # by sku
+    assert await names(keyword="%") == set()  # literal, not a wildcard
     assert await names(category="Skincare") == {"Face Serum"}
     assert await names(in_stock="true") == {"Cotton Panjabi"}
     assert await names(in_stock="false") == {"Face Serum"}
@@ -113,3 +115,18 @@ async def test_delete_product(client, page):
     assert res.status_code == 204
     res = await client.get(url(page.id, created["id"]))
     assert res.status_code == 404
+
+
+async def test_low_stock_filter(client, page):
+    for sku, stock in [("A", 0), ("B", 2), ("C", 5), ("D", 30)]:
+        await create(client, page, sku=sku, name=f"Item {sku}", stock_qty=stock)
+    res = await client.get(url(page.id), params={"in_stock": True, "max_stock": 5})
+    assert {p["sku"] for p in res.json()} == {"B", "C"}
+
+
+async def test_stock_only_update(client, page):
+    created = await create(client, page)
+    res = await client.patch(url(page.id, created["id"]), json={"stock_qty": 9})
+    assert res.status_code == 200
+    assert res.json()["stock_qty"] == 9
+    assert res.json()["selling_price"] == created["selling_price"]

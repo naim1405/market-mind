@@ -6,7 +6,8 @@ from fastapi import Depends
 from app.core.exceptions.errors import NotFoundError
 from app.db.session import SessionDep
 from app.modules.pages.repositories import PagesRepository
-from app.modules.users.dependencies import CurrentUserDep
+from app.modules.pages.services import PagesService
+from app.modules.users.dependencies import ShopOwnerDep
 
 
 def get_pages_repository(session: SessionDep) -> PagesRepository:
@@ -16,18 +17,16 @@ def get_pages_repository(session: SessionDep) -> PagesRepository:
 PagesRepositoryDep = Annotated[PagesRepository, Depends(get_pages_repository)]
 
 
-def get_pages_service(
-    pages_repo: PagesRepositoryDep,
-) -> PagesRepository:
-    return PagesRepository(session=pages_repo.db_session)
+def get_pages_service(pages_repo: PagesRepositoryDep) -> PagesService:
+    return PagesService(pages_repo)
 
 
-PagesServiceDep = Annotated[PagesRepository, Depends(get_pages_service)]
+PagesServiceDep = Annotated[PagesService, Depends(get_pages_service)]
 
 
-# every /pages/{page_id}/... route goes through here: logged in, and the page is theirs
+# every /pages/{page_id}/... route goes through here: a shop owner, and the page is theirs
 async def get_page_id(
-    page_id: uuid.UUID, user: CurrentUserDep, pages_repo: PagesRepositoryDep
+    page_id: uuid.UUID, user: ShopOwnerDep, pages_repo: PagesRepositoryDep
 ) -> uuid.UUID:
     if not await pages_repo.get_user_page(page_id, user.id):
         # 404, not 403: don't confirm that another shop's page id exists

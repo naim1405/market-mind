@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.integrations.llm.agent import llm_with_tools, run_tool
 from app.integrations.llm.tools import ToolContext
 from app.modules.customers.repositories import CustomerRepository
+from app.modules.delivery.repositories import DeliveryRepository
 from app.modules.knowledge.repositories import KnowledgeRepository
 from app.modules.knowledge.services import KnowledgeService
 from app.modules.orders.repositories import OrderRepository
@@ -38,7 +39,9 @@ def ctx(db_session, page, customer):
         page=page,
         customer=customer,
         product_service=ProductService(product_repo),
-        order_service=OrderService(OrderRepository(db_session), product_repo, customer_repo),
+        order_service=OrderService(
+            OrderRepository(db_session), product_repo, customer_repo, DeliveryRepository(db_session)
+        ),
         knowledge_service=KnowledgeService(KnowledgeRepository(db_session), FakeEmbeddings()),
     )
 

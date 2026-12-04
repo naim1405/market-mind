@@ -1,0 +1,69 @@
+"use client"
+
+import { useParams, useRouter } from "next/navigation"
+import { Suspense, useEffect, useState } from "react"
+
+import { AppShell } from "@/components/app-shell"
+import { ConnectResult } from "@/components/connect-result"
+import { FullPageSpinner } from "@/components/full-page-spinner"
+import { ListError } from "@/components/list-states"
+import { api, errorMessage } from "@/lib/api/client"
+import { PageContext } from "@/lib/page-context"
+import { type Page, rememberPage } from "@/lib/pages"
+
+// the app shell for one page: sidebar with page switcher, then the screen
+export default function PageShell({ children }: { children: React.ReactNode }) {
+  const { pageId } = useParams<{ pageId: string }>()
+  const router = useRouter()
+  const [pages, setPages] = useState<Page[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    api.GET("/api/v1/me/pages/").then(({ data, error }) => {
+      if (data) setPages(data)
+      else setError(errorMessage(error))
+    })
+  }, [attempt])
+
+  const current = pages?.find((p) => p.id === pageId)
+
+  useEffect(() => {
+    if (current) rememberPage(current.id)
+    // an old bookmark or someone else's page: start over from the page picker
+    else if (pages) router.replace("/")
+  }, [current, pages, router])
+
+  if (error && !pages)
+    return (
+      <main className="mx-auto max-w-xl p-6">
+        <ListError
+          message={error}
+          onRetry={() => {
+            setError(null)
+            setAttempt((n) => n + 1)
+          }}
+        />
+      </main>
+    )
+  if (!pages || !current) return <FullPageSpinner />
+
+  return (
+    <PageContext
+      value={{
+        page: current,
+        pages,
+        reloadPages: () => setAttempt((n) => n + 1),
+      }}
+    >
+      <AppShell pages={pages} current={current} onConnectError={setError}>
+        <Suspense>
+          <ConnectResult />
+        </Suspense>
+        {error && <ListError message={error} />}
+        {children}
+      </AppShell>
+    </PageContext>
+  )
+}

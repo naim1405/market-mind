@@ -4,6 +4,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
 from app.modules.customers.repositories import CustomerRepository
+from app.modules.delivery.repositories import DeliveryRepository
 from app.modules.facebook.webhook.schemas import WebhookMessagingEventSchema
 from app.modules.facebook.webhook.services import WebhookService
 from app.modules.knowledge.repositories import KnowledgeRepository
@@ -41,7 +42,9 @@ def make_service(db_session, facebook_client=None):
         customer_repo=customer_repo,
         message_repo=MessageRepository(db_session),
         product_service=ProductService(product_repo),
-        order_service=OrderService(OrderRepository(db_session), product_repo, customer_repo),
+        order_service=OrderService(
+            OrderRepository(db_session), product_repo, customer_repo, DeliveryRepository(db_session)
+        ),
         knowledge_service=KnowledgeService(KnowledgeRepository(db_session)),
     )
 
@@ -135,3 +138,13 @@ async def test_endless_tool_calls_fall_back(db_session, page):
 
     sent_text = facebook_client.send_message.await_args.kwargs["message"]["text"]
     assert "check with the team" in sent_text
+
+
+async def test_ignores_messages_while_assistant_is_off(db_session, page):
+    page.assistant_enabled = False
+    facebook_client = AsyncMock()
+    llm = fake_llm()
+    with patch(LLM, llm):
+        await make_service(db_session, facebook_client).reply_to_page_message(make_event(page))
+    assert llm.calls == []
+    facebook_client.send_message.assert_not_awaited()

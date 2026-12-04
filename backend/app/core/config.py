@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     EMBEDDINGS_URL: str = "http://127.0.0.1:8090"
     EMBEDDING_DIM: int = 768
 
+    # cloudinary (product images, uploaded straight from the browser)
+    CLOUDINARY_CLOUD_NAME: str
+    CLOUDINARY_API_KEY: str
+    CLOUDINARY_API_SECRET: SecretStr
+
     # redis
     #
     REDIS_URL: str
