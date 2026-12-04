@@ -445,7 +445,8 @@ function TryAQuestion({
                       (r.product_id ? "A product" : "Shop info")}
                   </span>
                   <span className="line-clamp-3 text-muted-foreground">
-                    {r.content}
+                    {/* indexed chunks start with the entry's title; it's shown above */}
+                    {r.content.replace(/^[^\n]*\n/, "")}
                   </span>
                 </li>
               ))}

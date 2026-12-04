@@ -220,6 +220,7 @@ function DeliveryForm({ pageId, saved }: { pageId: string; saved: Settings }) {
           <div className="flex flex-wrap items-center gap-2">
             <Checkbox
               id="free"
+              aria-label="Free delivery on large orders"
               checked={freeOn}
               onCheckedChange={(checked) => {
                 setFreeOn(checked)

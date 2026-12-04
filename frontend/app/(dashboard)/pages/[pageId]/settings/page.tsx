@@ -54,6 +54,7 @@ export default function SettingsPage() {
           </label>
           <Switch
             id="assistant"
+            aria-label={`Assistant replies to customers on ${page.name}`}
             checked={page.assistant_enabled}
             onCheckedChange={toggle}
             disabled={pending}
