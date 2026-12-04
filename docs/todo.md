@@ -88,8 +88,10 @@ Items are in suggested build order. `[x]` = done.
 - [ ] Link an order to its conversation (customer + time window)
 
 ### Frontend
-- [ ] Orders list with work-based tabs (To book · On the way · Done · Problems), filters, bulk select
-- [ ] Order detail: progress tracker, items with agreed price, delivery address, "Copy for courier", collapsed conversation
+- [x] Orders list with work-based tabs (To book · On the way · Delivered · Returned/cancelled)
+- [ ] Orders search + bulk select (needs the backend items above)
+- [x] Order detail: progress tracker, status actions (booking asks for the tracking id), items with agreed price, address, "Copy for courier"
+- [ ] Order detail: the conversation behind the order (placeholder card for now)
 
 ---
 
@@ -100,7 +102,8 @@ Items are in suggested build order. `[x]` = done.
 - [ ] Quick stock update (PATCH stock only)
 
 ### Frontend
-- [ ] Products list with inline stock edit, stock filters, lowest price shown to the owner
+- [x] Products list with inline stock edit, out-of-stock filter, floor price shown to the owner
+- [ ] Low-stock filter (needs the backend filter)
 
 ---
 
@@ -127,7 +130,8 @@ Items are in suggested build order. `[x]` = done.
 - [ ] Account update + change password
 
 ### Frontend
-- [ ] Settings: assistant switch, pages (connect, reconnect, disconnect), delivery charges, account
+- [x] Settings: assistant switch, delivery charges, pages list + connect another
+- [ ] Settings: reconnect / disconnect a page, account (placeholders until the backend exists)
 
 ---
 
