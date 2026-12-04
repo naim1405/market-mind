@@ -1,6 +1,7 @@
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import Text, cast, delete, func, literal_column, select, text
+from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.knowledge.models import KnowledgeChunk, KnowledgeEntry, KnowledgeType
@@ -123,6 +124,31 @@ class KnowledgeRepository:
             select(KnowledgeChunk, distance)
             .where(KnowledgeChunk.page_id == page_id)
             .order_by(distance)
+            .limit(limit)
+        )
+        rows = (await self.db_session.execute(stmt)).all()
+        return [(chunk, dist) for chunk, dist in rows]
+
+    async def keyword_search(
+        self, page_id: uuid.UUID, query: str, query_embedding: list[float], limit: int
+    ) -> list[tuple[KnowledgeChunk, float]]:
+        """Full Text Search"""
+        vector = func.to_tsvector(literal_column("'simple'"), KnowledgeChunk.content)
+        # plainto_tsquery tokenizes and escapes; swapping & for | means any word may match
+        any_word = func.replace(
+            cast(func.plainto_tsquery(literal_column("'simple'"), query), Text),
+            "&",
+            "|",
+        )
+        words = cast(any_word, TSQUERY)
+        distance = KnowledgeChunk.embedding.cosine_distance(query_embedding)
+        # @@ -> perform full text search on the given query tsvector representation
+        # result is then ordered by closest distance to vector embedding
+        # limit the result
+        stmt = (
+            select(KnowledgeChunk, distance)
+            .where(KnowledgeChunk.page_id == page_id, vector.op("@@")(words))
+            .order_by(func.ts_rank(vector, words).desc())
             .limit(limit)
         )
         rows = (await self.db_session.execute(stmt)).all()

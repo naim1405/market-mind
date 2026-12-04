@@ -21,6 +21,26 @@ def check_content_length(type: KnowledgeType, content: str) -> None:
         )
 
 
+# each search contributes this many candidates before merging
+SEARCH_CANDIDATES = 20
+# RRF constant from the original paper; damps the gap between rank 1 and rank 2
+RRF_K = 60
+
+
+def reciprocal_rank_fusion(
+    rankings: list[list[tuple[KnowledgeChunk, float]]],
+) -> list[tuple[KnowledgeChunk, float]]:
+    """Merge ranked lists: a chunk scores 1/(RRF_K + rank) per list it appears in.
+    Ranks, not raw scores, so cosine distance and ts_rank never need comparing."""
+    scores: dict[uuid.UUID, float] = {}
+    found: dict[uuid.UUID, tuple[KnowledgeChunk, float]] = {}
+    for ranking in rankings:
+        for rank, (chunk, distance) in enumerate(ranking, start=1):
+            scores[chunk.id] = scores.get(chunk.id, 0.0) + 1 / (RRF_K + rank)
+            found[chunk.id] = (chunk, distance)
+    return [found[i] for i in sorted(scores, key=scores.__getitem__, reverse=True)]
+
+
 class KnowledgeService:
     def __init__(
         self,
@@ -106,12 +126,17 @@ class KnowledgeService:
             entry_id=entry.id,
             chunks=all_embeddings,
         )
+
     async def search(
         self, page_id: uuid.UUID, query: str, limit: int
     ) -> list[tuple[KnowledgeChunk, float]]:
+        """Hybrid search: meaning (embeddings) + exact words (full-text), merged by rank."""
         assert self.embedding_client is not None
         query_embedding = await self.embedding_client.embed_query(question=query)
         semantic = await self.knowledge_repo.search(
             page_id, query_embedding, SEARCH_CANDIDATES
         )
-        return semantic
+        keyword = await self.knowledge_repo.keyword_search(
+            page_id, query, query_embedding, SEARCH_CANDIDATES
+        )
+        return reciprocal_rank_fusion([semantic, keyword])[:limit]
