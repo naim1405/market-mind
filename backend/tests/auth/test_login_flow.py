@@ -4,7 +4,12 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from app.core.config import get_settings
-from app.core.security import decode_access_token, hash_token
+from app.core.security import (
+    create_state_token,
+    decode_access_token,
+    decode_state_token,
+    hash_token,
+)
 from app.modules.auth.repositories import AuthRepository
 from app.modules.auth.services import AuthService
 from app.modules.users.repositories import UserRepository
@@ -39,40 +44,96 @@ def set_cookie(res, name):
     return next(h for h in res.headers.get_list("set-cookie") if h.startswith(f"{name}="))
 
 
-async def test_login_sets_state_cookie_matching_url(anon_client):
-    res = await anon_client.get(f"{AUTH}/facebook")
-    state = parse_qs(urlparse(res.headers["location"]).query)["state"][0]
+CREDS = {"email": "New@Shop.com", "password": "correct-horse"}
+
+
+async def test_register_logs_in_and_lowercases_email(anon_client):
+    res = await anon_client.post(f"{AUTH}/register", json={**CREDS, "name": "Naim"})
+    assert res.status_code == 201
+    user_id = decode_access_token(res.json()["access_token"])["sub"]
+    assert "HttpOnly" in set_cookie(res, "refresh_token")
+
+    res = await anon_client.post(f"{AUTH}/login", json={**CREDS, "email": "new@shop.com"})
+    assert res.status_code == 200
+    assert decode_access_token(res.json()["access_token"])["sub"] == user_id
+    assert "Path=/api/v1/auth" in set_cookie(res, "refresh_token")
+
+
+async def test_register_duplicate_email_is_409(anon_client):
+    await anon_client.post(f"{AUTH}/register", json=CREDS)
+    res = await anon_client.post(f"{AUTH}/register", json={**CREDS, "email": "new@shop.com"})
+    assert res.status_code == 409
+
+
+@pytest.mark.parametrize(
+    "override", [{"email": "not-an-email"}, {"password": "short"}, {"password": "x" * 129}]
+)
+async def test_register_rejects_invalid_body(anon_client, override):
+    assert (await anon_client.post(f"{AUTH}/register", json={**CREDS, **override})).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "creds",
+    [
+        {**CREDS, "password": "wrong-password"},
+        {"email": "nobody@shop.com", "password": "correct-horse"},
+        # facebook-era account: exists but has no password
+        {"email": "owner@example.com", "password": "correct-horse"},
+    ],
+)
+async def test_login_failures_share_one_401(anon_client, page, creds):
+    await anon_client.post(f"{AUTH}/register", json=CREDS)
+    res = await anon_client.post(f"{AUTH}/login", json=creds)
+    assert res.status_code == 401
+    assert res.json()["detail"] == "Invalid email or password"
+
+
+async def test_connect_requires_login(anon_client):
+    assert (await anon_client.get(f"{AUTH}/facebook")).status_code == 401
+
+
+async def test_connect_returns_url_with_state_matching_cookie(client, page):
+    res = await client.get(f"{AUTH}/facebook")
+    state = parse_qs(urlparse(res.json()["url"]).query)["state"][0]
     cookie = set_cookie(res, "oauth_state")
     assert cookie.startswith(f"oauth_state={state};") and "HttpOnly" in cookie
+    # the state names the user, but is no use as an access token
+    assert decode_state_token(state)["sub"] == str(page.user_id)
+    assert decode_access_token(state) is None
 
 
 @pytest.mark.parametrize("cookie_state", [None, "different"])
 async def test_callback_rejects_bad_state_before_calling_facebook(anon_client, cookie_state):
     if cookie_state:
         anon_client.cookies.set("oauth_state", cookie_state)
-    with patch.object(AuthService, "handle_facebook_callback", AsyncMock()) as handle:
+    with patch.object(AuthService, "connect_facebook_pages", AsyncMock()) as connect:
         res = await anon_client.get(f"{AUTH}/facebook/callback", params={"code": "c", "state": "s"})
     assert res.status_code == 400
-    handle.assert_not_awaited()
+    connect.assert_not_awaited()
 
 
-async def test_callback_sets_refresh_cookie_and_redirects_without_tokens(anon_client):
-    anon_client.cookies.set("oauth_state", "s")
-    with patch.object(
-        AuthService, "handle_facebook_callback", AsyncMock(return_value="the-refresh-token")
-    ):
-        res = await anon_client.get(f"{AUTH}/facebook/callback", params={"code": "c", "state": "s"})
-
-    assert res.headers["location"] == get_settings().FRONTEND_URL
-    cookie = set_cookie(res, "refresh_token")
-    assert cookie.startswith("refresh_token=the-refresh-token;")
-    assert "HttpOnly" in cookie and "Path=/api/v1/auth" in cookie
-    assert "the-refresh-token" not in res.headers["location"]
+async def test_callback_rejects_unsigned_state_even_if_cookie_matches(anon_client):
+    anon_client.cookies.set("oauth_state", "forged")
+    with patch.object(AuthService, "connect_facebook_pages", AsyncMock()) as connect:
+        res = await anon_client.get(f"{AUTH}/facebook/callback", params={"code": "c", "state": "forged"})
+    assert res.status_code == 400
+    connect.assert_not_awaited()
 
 
-async def test_cancelled_login_redirects_with_error(anon_client):
+async def test_callback_connects_pages_and_issues_no_tokens(anon_client, page):
+    state = create_state_token(page.user_id)
+    anon_client.cookies.set("oauth_state", state)
+    with patch.object(AuthService, "connect_facebook_pages", AsyncMock()) as connect:
+        res = await anon_client.get(f"{AUTH}/facebook/callback", params={"code": "c", "state": state})
+
+    connect.assert_awaited_once_with("c", page.user_id)
+    assert res.headers["location"] == f"{get_settings().FRONTEND_URL}/?facebook=connected"
+    assert not any(h.startswith("refresh_token=") for h in res.headers.get_list("set-cookie"))
+
+
+async def test_cancelled_connect_redirects_with_error(anon_client):
     res = await anon_client.get(f"{AUTH}/facebook/callback", params={"error": "access_denied"})
-    assert res.headers["location"].endswith("/login?error=facebook_denied")
+    assert res.headers["location"].endswith("/?facebook=denied")
 
 
 async def test_refresh_returns_access_token_and_rotates(anon_client, login, page, db_session):
@@ -110,3 +171,31 @@ async def test_refresh_refused_for_deactivated_user(anon_client, login, page, db
     (await db_session.get(User, page.user_id)).is_active = False
     await db_session.flush()
     assert (await refresh(anon_client, login)).status_code == 401
+
+
+async def test_connect_facebook_pages_links_pages_to_the_user(db_session, page):
+    from types import SimpleNamespace
+
+    from app.modules.facebook.schemas import FacebookAccountsSchema, FacebookUserSchema
+    from app.modules.pages.repositories import PagesRepository
+
+    fb = AsyncMock()
+    fb.verify_code.return_value = SimpleNamespace(access_token="user-token")
+    fb.get_me.return_value = FacebookUserSchema(
+        id="fb-user-1",
+        accounts=FacebookAccountsSchema(
+            data=[{"id": "fb-page-2", "name": "Second Shop", "access_token": "pt"}]
+        ),
+    )
+    service = AuthService(
+        auth_repo=AuthRepository(db_session),
+        facebook_client=fb,
+        user_repo=UserRepository(db_session),
+        pages_repo=PagesRepository(db_session),
+    )
+
+    await service.connect_facebook_pages("code", page.user_id)
+
+    fb.subscribe_to_page.assert_awaited_once_with(page_id="fb-page-2", page_access_token="pt")
+    connected = await PagesRepository(db_session).get_page_by_facebook_id("fb-page-2")
+    assert connected.user_id == page.user_id
