@@ -158,6 +158,27 @@ export function AppSidebar({
       </SidebarContent>
 
       <SidebarFooter>
+        {current && (
+          <Link
+            href={`${base}/settings`}
+            className="mx-2 flex items-center gap-2 rounded-md border p-2 text-sm hover:bg-sidebar-accent"
+          >
+            <span
+              aria-hidden
+              className={`size-2 rounded-full ${current.assistant_enabled ? "bg-green-600" : "bg-muted-foreground"}`}
+            />
+            <span className="flex flex-col">
+              <span className="font-medium">
+                Assistant {current.assistant_enabled ? "on" : "off"}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {current.assistant_enabled
+                  ? "Replying to customers"
+                  : "Turns on when you go live"}
+              </span>
+            </span>
+          </Link>
+        )}
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton onClick={logout}>

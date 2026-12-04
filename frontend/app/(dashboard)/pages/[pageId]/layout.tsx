@@ -8,6 +8,7 @@ import { ConnectResult } from "@/components/connect-result"
 import { FullPageSpinner } from "@/components/full-page-spinner"
 import { ListError } from "@/components/list-states"
 import { api, errorMessage } from "@/lib/api/client"
+import { PageContext } from "@/lib/page-context"
 import { type Page, rememberPage } from "@/lib/pages"
 
 // the app shell for one page: sidebar with page switcher, then the screen
@@ -49,12 +50,16 @@ export default function PageShell({ children }: { children: React.ReactNode }) {
   if (!pages || !current) return <FullPageSpinner />
 
   return (
-    <AppShell pages={pages} current={current} onConnectError={setError}>
-      <Suspense>
-        <ConnectResult />
-      </Suspense>
-      {error && <ListError message={error} />}
-      {children}
-    </AppShell>
+    <PageContext
+      value={{ page: current, reloadPages: () => setAttempt((n) => n + 1) }}
+    >
+      <AppShell pages={pages} current={current} onConnectError={setError}>
+        <Suspense>
+          <ConnectResult />
+        </Suspense>
+        {error && <ListError message={error} />}
+        {children}
+      </AppShell>
+    </PageContext>
   )
 }

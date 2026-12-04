@@ -31,7 +31,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     onAuthLost(() => setStatus("anonymous"))
     // the refresh cookie survives reloads; this turns it back into an access token
-    refreshAccessToken().then((ok) => setStatus(ok ? "authenticated" : "anonymous"))
+    refreshAccessToken().then((ok) =>
+      setStatus(ok ? "authenticated" : "anonymous")
+    )
   }, [])
 
   function signedIn(token: string) {

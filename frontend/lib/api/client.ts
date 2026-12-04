@@ -2,7 +2,8 @@ import createClient from "openapi-fetch"
 
 import type { paths } from "./schema"
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
 
 // access token lives in memory only; the refresh token is an httpOnly cookie the backend owns
 let accessToken: string | null = null
@@ -36,7 +37,12 @@ export function refreshAccessToken(): Promise<boolean> {
 }
 
 // a 401 from these means wrong credentials or no session, not an expired access token
-const NO_RETRY = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"]
+const NO_RETRY = [
+  "/auth/login",
+  "/auth/register",
+  "/auth/refresh",
+  "/auth/logout",
+]
 
 async function authFetch(request: Request): Promise<Response> {
   const retry = request.clone() // a body can only be read once
@@ -44,7 +50,8 @@ async function authFetch(request: Request): Promise<Response> {
   const response = await fetch(request)
 
   const path = new URL(request.url).pathname
-  if (response.status !== 401 || NO_RETRY.some((p) => path.endsWith(p))) return response
+  if (response.status !== 401 || NO_RETRY.some((p) => path.endsWith(p)))
+    return response
   if (!(await refreshAccessToken())) {
     authLost()
     return response
