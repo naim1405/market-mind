@@ -1,10 +1,17 @@
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
 from app.modules.orders.dependencies import OrderServiceDep
 from app.modules.orders.models import OrderStatus
-from app.modules.orders.schemas import OrderCreate, OrderResponse, OrderUpdate
+from app.modules.orders.schemas import (
+    BulkStatusResponse,
+    BulkStatusUpdate,
+    OrderCreate,
+    OrderResponse,
+    OrderUpdate,
+)
 from app.modules.pages.dependencies import PageIdDep
 
 router = APIRouter(prefix="/pages/{page_id}/orders", tags=["orders"])
@@ -19,14 +26,31 @@ async def create_order(page_id: PageIdDep, data: OrderCreate, service: OrderServ
 async def list_orders(
     page_id: PageIdDep,
     service: OrderServiceDep,
-    status: OrderStatus | None = None,
+    # repeat to match several: ?status=booked&status=in_transit
+    status: Annotated[list[OrderStatus] | None, Query()] = None,
     customer_id: uuid.UUID | None = None,
+    # customer name, phone number or order number
+    q: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
     return await service.list_orders(
-        page_id, status=status, customer_id=customer_id, limit=limit, offset=offset
+        page_id,
+        statuses=status,
+        customer_id=customer_id,
+        search=q,
+        limit=limit,
+        offset=offset,
     )
+
+
+# declared before /{order_id} routes; POST so it never clashes with them anyway
+@router.post("/bulk-status", response_model=BulkStatusResponse)
+async def bulk_update_status(
+    page_id: PageIdDep, data: BulkStatusUpdate, service: OrderServiceDep
+):
+    results = await service.bulk_update_status(page_id, data.order_ids, data.status)
+    return {"updated": sum(r.ok for r in results), "results": results}
 
 
 @router.get("/{order_id}", response_model=OrderResponse)

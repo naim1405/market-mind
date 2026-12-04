@@ -170,3 +170,87 @@ async def test_no_delivery_rates_is_a_clear_error(client, db_session, page, prod
     res = await client.post(url(page.id), json=order_body(product))
     assert res.status_code == 400
     assert "Delivery charges" in res.text
+
+
+# --- search, multi-status filter, bulk status ---
+
+
+async def ids(client, page, **params):
+    res = await client.get(url(page.id), params=params)
+    assert res.status_code == 200, res.text
+    return {o["id"] for o in res.json()}
+
+
+async def test_search_by_name_phone_and_order_number(client, page, product):
+    one = {"product_id": str(product.id), "quantity": 1}
+    karim = await create(client, page, product, items=[one])
+    rahima = await create(
+        client,
+        page,
+        product,
+        customer_psid="psid-2",
+        customer_name="Rahima Begum",
+        customer_phone="01898765432",
+        items=[one],
+    )
+
+    assert await ids(client, page, q="rahima") == {rahima["id"]}
+    assert await ids(client, page, q="+8801898") == {rahima["id"]}  # phone, any format
+    assert await ids(client, page, q="5678") == {karim["id"]}
+    number = "#" + karim["id"][:8].upper()  # what the assistant tells customers
+    assert await ids(client, page, q=number) == {karim["id"]}
+    assert await ids(client, page, q="nobody") == set()
+    assert await ids(client, page, q="50%") == set()  # % is a character, not a wildcard
+
+
+async def test_filter_by_several_statuses(client, page, product):
+    one = {"product_id": str(product.id), "quantity": 1}
+    a = await create(client, page, product, items=[one])
+    b = await create(client, page, product, items=[one])
+    await client.patch(url(page.id, b["id"]), json={"status": "cancelled"})
+
+    assert await ids(client, page, status=["confirmed", "cancelled"]) == {a["id"], b["id"]}
+    assert await ids(client, page, status="cancelled") == {b["id"]}
+
+
+async def test_bulk_status_reports_each_order(client, page, product):
+    one = {"product_id": str(product.id), "quantity": 1}
+    a = await create(client, page, product, items=[one])  # confirmed: can't skip booking
+    b = await create(client, page, product, items=[one])
+    await client.patch(url(page.id, b["id"]), json={"status": "booked", "tracking_id": "T-1"})
+    missing = str(uuid.uuid4())
+
+    res = await client.post(
+        f"/api/v1/pages/{page.id}/orders/bulk-status",
+        json={"order_ids": [a["id"], b["id"], missing], "status": "in_transit"},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["updated"] == 1
+    assert [(r["order_id"], r["ok"]) for r in body["results"]] == [
+        (a["id"], False),
+        (b["id"], True),
+        (missing, False),  # not this page's order
+    ]
+    assert "Cannot change" in body["results"][0]["error"]
+    assert (await client.get(url(page.id, b["id"]))).json()["status"] == "in_transit"
+
+
+async def test_bulk_cancel_restores_stock_once(client, db_session, page, product):
+    order = await create(client, page, product)  # 2 of 5
+    res = await client.post(
+        f"/api/v1/pages/{page.id}/orders/bulk-status",
+        json={"order_ids": [order["id"], order["id"]], "status": "cancelled"},
+    )
+    assert [r["ok"] for r in res.json()["results"]] == [True]  # repeats dropped
+    await db_session.refresh(product)
+    assert product.stock_qty == 5
+
+
+async def test_bulk_booking_is_refused(client, page, product):
+    order = await create(client, page, product)
+    res = await client.post(
+        f"/api/v1/pages/{page.id}/orders/bulk-status",
+        json={"order_ids": [order["id"]], "status": "booked"},
+    )
+    assert res.status_code == 400

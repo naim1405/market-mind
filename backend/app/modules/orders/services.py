@@ -4,13 +4,23 @@ from decimal import Decimal
 
 from sqlalchemy.exc import IntegrityError
 
-from app.core.exceptions.errors import BadRequestError, ConflictError, NotFoundError
+from app.core.exceptions.errors import (
+    AppError,
+    BadRequestError,
+    ConflictError,
+    NotFoundError,
+)
 from app.modules.customers.models import Customer
 from app.modules.customers.repositories import CustomerRepository
 from app.modules.delivery.repositories import DeliveryRepository
 from app.modules.orders.models import DeliveryZone, Order, OrderStatus
 from app.modules.orders.repositories import OrderRepository
-from app.modules.orders.schemas import OrderCreate, OrderItemCreate, OrderUpdate
+from app.modules.orders.schemas import (
+    BulkStatusResult,
+    OrderCreate,
+    OrderItemCreate,
+    OrderUpdate,
+)
 from app.modules.products.repositories import ProductRepository
 from app.modules.products.services import lowest_allowed_price
 
@@ -135,6 +145,25 @@ class OrderService:
         if free_from is not None and subtotal >= free_from:
             return Decimal("0.00")
         return rate.charge
+
+    async def bulk_update_status(
+        self, page_id: uuid.UUID, order_ids: list[uuid.UUID], status: OrderStatus
+    ) -> list[BulkStatusResult]:
+        """Move many orders at once, e.g. the morning's parcels to in transit.
+        Each order succeeds or fails on its own; one bad order doesn't stop the rest."""
+        if status == OrderStatus.BOOKED:
+            # booking needs each parcel's own tracking id
+            raise BadRequestError("Book orders one at a time with their tracking id")
+        results = []
+        for order_id in dict.fromkeys(order_ids):  # drop repeats, keep order
+            try:
+                # savepoint: a failed order (e.g. half-restored stock) leaves nothing behind
+                async with self.order_repo.db_session.begin_nested():
+                    await self.update_order(page_id, order_id, OrderUpdate(status=status))
+                results.append(BulkStatusResult(order_id=order_id, ok=True))
+            except AppError as e:
+                results.append(BulkStatusResult(order_id=order_id, ok=False, error=str(e)))
+        return results
 
     async def get_order(self, page_id: uuid.UUID, order_id: uuid.UUID) -> Order:
         order = await self.order_repo.get_order_by_id(order_id)
