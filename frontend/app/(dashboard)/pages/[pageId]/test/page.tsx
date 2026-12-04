@@ -133,7 +133,7 @@ function TestChat({ pageId, live }: { pageId: string; live: boolean }) {
   const steps = explained === null ? null : (messages[explained].steps ?? [])
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <Card className="gap-0 py-0">
         <div className="flex items-center justify-between border-b px-4 py-2">
           <span className="text-sm font-medium">Test chat</span>

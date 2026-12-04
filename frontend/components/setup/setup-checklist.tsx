@@ -114,7 +114,7 @@ export function SetupChecklist() {
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <ol className="flex flex-col gap-3">
           {steps.map((step, i) => (
             <li key={step.title}>

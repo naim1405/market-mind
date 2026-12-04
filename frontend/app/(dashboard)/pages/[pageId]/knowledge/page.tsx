@@ -125,7 +125,7 @@ export default function KnowledgePage() {
         </p>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex flex-col gap-3">
           {entries.error && !entries.data ? (
             <ListError message={entries.error} onRetry={entries.reload} />
@@ -151,7 +151,7 @@ export default function KnowledgePage() {
                             {entry ? "Done" : t.tag}
                           </Badge>
                         </div>
-                        <span className="truncate text-sm text-muted-foreground">
+                        <span className="line-clamp-2 text-sm text-muted-foreground">
                           {entry ? entry.content : t.body}
                         </span>
                       </div>
@@ -195,7 +195,7 @@ export default function KnowledgePage() {
                     <CardContent className="flex items-center gap-4">
                       <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <span className="font-medium">{e.title}</span>
-                        <span className="truncate text-sm text-muted-foreground">
+                        <span className="line-clamp-2 text-sm text-muted-foreground">
                           {e.content}
                         </span>
                       </div>
