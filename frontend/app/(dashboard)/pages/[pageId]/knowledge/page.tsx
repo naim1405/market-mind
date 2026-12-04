@@ -1,7 +1,7 @@
 "use client"
 
 import { CheckIcon, PlusIcon, SearchIcon } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { ListError, ListLoading } from "@/components/list-states"
 import { BackToSetup } from "@/components/setup/back-to-setup"
@@ -248,6 +248,11 @@ function EntryEditor({
   const [pending, setPending] = useState<"save" | "delete" | null>(null)
   const max = MAX_LENGTH[editing.type]
   const isFaq = editing.type === "faq"
+  const ref = useRef<HTMLDivElement>(null)
+  // the editor opens below the list; bring it into view
+  useEffect(() => {
+    ref.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+  }, [])
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
@@ -281,7 +286,7 @@ function EntryEditor({
   }
 
   return (
-    <Card>
+    <Card ref={ref}>
       <CardHeader>
         <CardTitle>
           {editing.entry
