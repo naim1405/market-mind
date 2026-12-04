@@ -21,10 +21,10 @@ async def create(client, page, **override):
     return res.json()
 
 
-async def test_create_defaults_always_include_to_false(client, page):
+async def test_create(client, page):
     body = await create(client, page)
     assert body["page_id"] == str(page.id)
-    assert body["title"] == ENTRY["title"] and body["always_include"] is False
+    assert body["title"] == ENTRY["title"] and body["type"] == "faq"
 
 
 @pytest.mark.parametrize(
@@ -42,23 +42,20 @@ async def test_create_rejects_invalid_body(client, page, override):
 
 
 async def test_list_filters_and_get(client, page):
-    pinned = await create(client, page, title="Delivery time", always_include=True)
+    first = await create(client, page, title="Delivery time")
     faq = await create(client, page)
 
     all_ids = {e["id"] for e in (await client.get(url(page.id))).json()}
-    assert all_ids == {pinned["id"], faq["id"]}
-
-    only_pinned = (await client.get(url(page.id), params={"always_include": True})).json()
-    assert [e["id"] for e in only_pinned] == [pinned["id"]]
+    assert all_ids == {first["id"], faq["id"]}
 
     assert (await client.get(url(page.id, faq["id"]))).json()["content"] == ENTRY["content"]
 
 
 async def test_update_changes_only_given_fields(client, page):
     entry = await create(client, page)
-    res = await client.patch(url(page.id, entry["id"]), json={"always_include": True})
+    res = await client.patch(url(page.id, entry["id"]), json={"title": "New title"})
     assert res.status_code == 200
-    assert res.json()["always_include"] is True and res.json()["title"] == ENTRY["title"]
+    assert res.json()["title"] == "New title" and res.json()["content"] == ENTRY["content"]
 
 
 async def test_delete(client, page):
@@ -127,7 +124,7 @@ async def test_list_filters_by_type(client, page):
     assert [e["id"] for e in res.json()] == [policy["id"]]
 
 
-async def test_update_reingests_only_when_chunks_change(client, page, monkeypatch):
+async def test_update_reingests_only_when_something_changes(client, page, monkeypatch):
     from unittest.mock import AsyncMock
 
     from app.modules.knowledge import controllers
@@ -137,7 +134,7 @@ async def test_update_reingests_only_when_chunks_change(client, page, monkeypatc
     entry = await create(client, page)
     kiq.reset_mock()
 
-    await client.patch(url(page.id, entry["id"]), json={"always_include": True})
+    await client.patch(url(page.id, entry["id"]), json={})
     kiq.assert_not_awaited()
 
     res = await client.patch(url(page.id, entry["id"]), json={"content": "New answer"})

@@ -1,11 +1,15 @@
 import json
 from decimal import Decimal
 
+import httpx
 import pytest
 
+from app.core.config import get_settings
 from app.integrations.llm.agent import llm_with_tools, run_tool
 from app.integrations.llm.tools import ToolContext
 from app.modules.customers.repositories import CustomerRepository
+from app.modules.knowledge.repositories import KnowledgeRepository
+from app.modules.knowledge.services import KnowledgeService
 from app.modules.orders.repositories import OrderRepository
 from app.modules.orders.services import OrderService
 from app.modules.products.repositories import ProductRepository
@@ -14,6 +18,15 @@ from app.modules.products.services import ProductService
 pytestmark = pytest.mark.anyio
 
 # product fixture: selling 1500, floor 1200, max discount 10% -> lowest AI price 1350, stock 5
+
+
+class FakeEmbeddings:
+    fail = False
+
+    async def embed_query(self, question: str) -> list[float]:
+        if self.fail:
+            raise httpx.ConnectError("embedder down")
+        return [1.0] + [0.0] * (get_settings().EMBEDDING_DIM - 1)
 
 
 @pytest.fixture
@@ -26,6 +39,7 @@ def ctx(db_session, page, customer):
         customer=customer,
         product_service=ProductService(product_repo),
         order_service=OrderService(OrderRepository(db_session), product_repo, customer_repo),
+        knowledge_service=KnowledgeService(KnowledgeRepository(db_session), FakeEmbeddings()),
     )
 
 
@@ -112,3 +126,22 @@ async def test_bad_phone_goes_back_as_error(ctx, product):
     items = [{"product_id": str(product.id), "quantity": 1}]
     result = await call(ctx, "confirm_order", items=items, **{**ORDER_ARGS, "customer_phone": "123"})
     assert "Invalid arguments" in result["error"]
+
+
+async def test_search_knowledge_returns_chunk_text(ctx):
+    repo = ctx.knowledge_service.knowledge_repo
+    entry = await repo.create_entry(
+        {"page_id": ctx.page.id, "type": "faq", "title": "COD", "content": "Cash on delivery all over BD."}
+    )
+    vec = [1.0] + [0.0] * (get_settings().EMBEDDING_DIM - 1)
+    await repo.replace_chunks(page_id=ctx.page.id, entry_id=entry.id, chunks=[("COD\nCash on delivery all over BD.", vec)])
+
+    assert await call(ctx, "search_knowledge_base", query="do you have cash on delivery?") == [
+        "COD\nCash on delivery all over BD."
+    ]
+
+
+async def test_search_knowledge_embedder_down_goes_back_as_error(ctx):
+    ctx.knowledge_service.embedding_client.fail = True
+    result = await call(ctx, "search_knowledge_base", query="delivery charge")
+    assert result == {"error": "Knowledge base search failed"}

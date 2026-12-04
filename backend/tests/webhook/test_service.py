@@ -6,6 +6,8 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from app.modules.customers.repositories import CustomerRepository
 from app.modules.facebook.webhook.schemas import WebhookMessagingEventSchema
 from app.modules.facebook.webhook.services import WebhookService
+from app.modules.knowledge.repositories import KnowledgeRepository
+from app.modules.knowledge.services import KnowledgeService
 from app.modules.messages.models import MessageRole
 from app.modules.messages.repositories import MessageRepository
 from app.modules.orders.repositories import OrderRepository
@@ -40,6 +42,7 @@ def make_service(db_session, facebook_client=None):
         message_repo=MessageRepository(db_session),
         product_service=ProductService(product_repo),
         order_service=OrderService(OrderRepository(db_session), product_repo, customer_repo),
+        knowledge_service=KnowledgeService(KnowledgeRepository(db_session)),
     )
 
 
