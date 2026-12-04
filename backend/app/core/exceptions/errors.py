@@ -28,3 +28,10 @@ class UnauthorizedError(AppError):
     def __init__(self, message: str = "Not authenticated"):
         self.message = message
         super().__init__(self.message)
+
+
+class ForbiddenError(AppError):
+    """Raised when the user is logged in but their role can't do this."""
+    def __init__(self, message: str = "Not allowed"):
+        self.message = message
+        super().__init__(self.message)
