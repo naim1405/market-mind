@@ -9,6 +9,7 @@ from app.modules.knowledge.schemas import (
     KnowledgeEntryCreate,
     KnowledgeEntryResponse,
     KnowledgeEntryUpdate,
+    KnowledgeSearchResult,
 )
 from app.modules.pages.dependencies import PageIdDep
 from app.workers.tasks.embeddings import ingest_entry_task
@@ -48,6 +49,30 @@ async def list_entries(
     return await service.list_entries(
         page_id, type=type, always_include=always_include, limit=limit, offset=offset
     )
+
+
+@router.get("/search", response_model=list[KnowledgeSearchResult])
+async def search_knowledge(
+    page_id: PageIdDep,
+    service: KnowledgeServiceDep,
+    q: str = Query(min_length=1, max_length=500),
+    limit: int = Query(default=5, ge=1, le=20),
+):
+    final_resut: list[KnowledgeSearchResult] = []
+
+    search_result = await service.search(page_id, q, limit)
+
+    for chunk, distance in search_result:
+        final_resut.append(
+            KnowledgeSearchResult(
+                chunk_id=chunk.id,
+                entry_id=chunk.entry_id,
+                product_id=chunk.product_id,
+                content=chunk.content,
+                distance=distance,
+            )
+        )
+    return final_resut
 
 
 @router.get("/{entry_id}", response_model=KnowledgeEntryResponse)

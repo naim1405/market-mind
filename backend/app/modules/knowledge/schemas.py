@@ -43,3 +43,11 @@ class KnowledgeEntryResponse(BaseModel):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class KnowledgeSearchResult(BaseModel):
+    chunk_id: uuid.UUID
+    entry_id: uuid.UUID | None
+    product_id: uuid.UUID | None
+    content: str
+    distance: float

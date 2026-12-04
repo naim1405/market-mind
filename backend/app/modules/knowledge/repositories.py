@@ -109,3 +109,21 @@ class KnowledgeRepository:
         await self.db_session.execute(
             delete(KnowledgeChunk).where(self._chunk_source(entry_id, product_id))
         )
+
+    async def search(
+        self, page_id: uuid.UUID, query_embedding: list[float], limit: int
+    ) -> list[tuple[KnowledgeChunk, float]]:
+        """Closest chunks by meaning, with cosine distance (lower is closer)."""
+        # HNSW finds nearest rows across all pages and filters by page after;
+        await self.db_session.execute(
+            text("SET LOCAL hnsw.iterative_scan = strict_order")
+        )
+        distance = KnowledgeChunk.embedding.cosine_distance(query_embedding)
+        stmt = (
+            select(KnowledgeChunk, distance)
+            .where(KnowledgeChunk.page_id == page_id)
+            .order_by(distance)
+            .limit(limit)
+        )
+        rows = (await self.db_session.execute(stmt)).all()
+        return [(chunk, dist) for chunk, dist in rows]

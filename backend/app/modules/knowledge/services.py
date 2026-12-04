@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions.errors import BadRequestError, ConflictError, NotFoundError
 from app.integrations.embeddings.client import EmbeddingClient
-from app.modules.knowledge.models import KnowledgeEntry, KnowledgeType
+from app.modules.knowledge.models import KnowledgeChunk, KnowledgeEntry, KnowledgeType
 from app.modules.knowledge.repositories import KnowledgeRepository
 from app.modules.knowledge.schemas import (
     CONTENT_MAX,
@@ -106,3 +106,12 @@ class KnowledgeService:
             entry_id=entry.id,
             chunks=all_embeddings,
         )
+    async def search(
+        self, page_id: uuid.UUID, query: str, limit: int
+    ) -> list[tuple[KnowledgeChunk, float]]:
+        assert self.embedding_client is not None
+        query_embedding = await self.embedding_client.embed_query(question=query)
+        semantic = await self.knowledge_repo.search(
+            page_id, query_embedding, SEARCH_CANDIDATES
+        )
+        return semantic
