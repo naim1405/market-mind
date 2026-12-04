@@ -50,10 +50,10 @@ Items are in suggested build order. `[x]` = done.
 ## 2. Setup checklist and go live
 
 ### Backend
-- [ ] Per-page setup progress (products > 0, required knowledge topics, delivery charges set, tested)
-- [ ] Per-page `assistant_enabled` flag; webhook skips replying when off
-- [ ] Per-page delivery charges + delivery times (replace hardcoded `DELIVERY_CHARGES`)
-- [ ] Optional free-delivery threshold
+- [x] Per-page setup progress (products > 0, required knowledge topics, delivery charges set, tested): `GET /pages/{id}/setup`; required topics are shop info, shipping and return policy; "tested" reads `pages.tested_at`, which the test-chat endpoint should set
+- [x] Per-page `assistant_enabled` flag; webhook skips replying when off (`PATCH /pages/{id}`, refuses to go live until setup is ready)
+- [x] Per-page delivery charges + delivery times (replace hardcoded `DELIVERY_CHARGES`): `delivery_rates` table, `GET/PUT /pages/{id}/delivery`
+- [x] Optional free-delivery threshold (`pages.free_delivery_min_total`)
 - [ ] Test-chat endpoint: run the agent in dry-run mode (no Messenger send, no real orders)
 - [x] Product image upload + storage (signed direct upload to Cloudinary)
 - [ ] Product CSV import
