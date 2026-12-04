@@ -50,6 +50,10 @@ def get_webhook_service(
         order_service=OrderService(
             OrderRepository(session), product_repo, customer_repo
         ),
+        knowledge_service=KnowledgeService(
+            knowledge_repo=KnowledgeRepository(session),
+            embedding_client=get_embedding_client(),
+        ),
     )
 
 

@@ -3,11 +3,14 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Annotated
 
+import httpx
 from langchain.tools import InjectedToolArg, tool
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions.errors import AppError
 from app.modules.customers.models import Customer
+from app.modules.knowledge.services import KnowledgeService
 from app.modules.orders.models import DeliveryZone, Order
 from app.modules.orders.schemas import OrderCreate, OrderItemCreate
 from app.modules.orders.services import OrderService
@@ -24,6 +27,7 @@ class ToolContext:
     customer: Customer
     product_service: ProductService
     order_service: OrderService
+    knowledge_service: KnowledgeService
 
 
 # what the model sends for each cart line; float, not Decimal, keeps the schema a plain number
@@ -166,6 +170,20 @@ async def get_my_orders(ctx: Annotated[ToolContext, InjectedToolArg]) -> list[di
     return [order_summary(o) for o in orders]
 
 
+@tool
+async def search_knowledge_base(
+    ctx: Annotated[ToolContext, InjectedToolArg], query: str
+) -> list[str]:
+    """Search the shop's policies and FAQs (delivery, payment, returns, shop info).
+    query: a full standalone question, e.g. "delivery charge outside Dhaka"."""
+
+    try:
+        results = await ctx.knowledge_service.search(ctx.page.id, query, limit=4)
+    except httpx.HTTPError:
+        raise AppError("Knowledge base search failed")
+    return [chunk.content for chunk, distance in results]
+
+
 TOOLS = [
     search_page_products,
     get_product_details,
@@ -173,4 +191,5 @@ TOOLS = [
     quote_order,
     confirm_order,
     get_my_orders,
+    search_knowledge_base,
 ]

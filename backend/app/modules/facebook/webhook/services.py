@@ -11,6 +11,7 @@ from app.modules.customers.repositories import CustomerRepository
 from app.modules.facebook.client import FacebookClient
 from app.modules.facebook.schemas import MessagingType
 from app.modules.facebook.webhook.schemas import WebhookMessagingEventSchema
+from app.modules.knowledge.services import KnowledgeService
 from app.modules.messages.models import MessageRole
 from app.modules.messages.repositories import MessageRepository
 from app.modules.orders.services import OrderService
@@ -32,6 +33,7 @@ class WebhookService:
         message_repo: MessageRepository,
         product_service: ProductService,
         order_service: OrderService,
+        knowledge_service: KnowledgeService,
     ):
         self.session = session
         self.facebook_client = facebook_client
@@ -40,6 +42,7 @@ class WebhookService:
         self.message_repo = message_repo
         self.product_service = product_service
         self.order_service = order_service
+        self.knowledge_service = knowledge_service
 
     # reply to a message a customer sent to one of our pages
     async def reply_to_page_message(self, event: WebhookMessagingEventSchema):
@@ -67,8 +70,13 @@ class WebhookService:
             limit=HISTORY_LIMIT,
             since=datetime.now(UTC) - HISTORY_MAX_AGE,
         )
+
+        core = await self.knowledge_service.list_entries(
+            page_id=page.id, always_include=True, limit=10
+        )
+        core_data: list[str] = [f"{item.title}\n{item.content}" for item in core]
         conversation_history = [
-            SystemMessage(content=build_system_prompt(page.name)),
+            SystemMessage(content=build_system_prompt(page.name, core_data)),
             *create_history_from_messages(history),
         ]
 
@@ -78,6 +86,7 @@ class WebhookService:
             customer=customer,
             product_service=self.product_service,
             order_service=self.order_service,
+            knowledge_service=self.knowledge_service,
         )
         reply_text = await run_agent(conversation_history, ctx)
 
