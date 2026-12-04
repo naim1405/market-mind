@@ -1,7 +1,6 @@
 import uuid
-from typing import TYPE_CHECKING
-
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, text
@@ -93,5 +92,11 @@ class KnowledgeChunk(Base, TimeStampMixin):
             "embedding",
             postgresql_using="hnsw",
             postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+        # keyword search
+        Index(
+            "ix_knowledge_chunks_content_fts",
+            text("to_tsvector('simple', content)"),
+            postgresql_using="gin",
         ),
     )
