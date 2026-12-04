@@ -7,6 +7,7 @@ from app.core.http import http_client
 from app.db.session import SessionLocal
 from app.integrations.embeddings.dependencies import get_embedding_client
 from app.modules.customers.repositories import CustomerRepository
+from app.modules.delivery.repositories import DeliveryRepository
 from app.modules.facebook.client import FacebookClient
 from app.modules.facebook.webhook.services import WebhookService
 from app.modules.knowledge.repositories import KnowledgeRepository
@@ -48,7 +49,10 @@ def get_webhook_service(
         message_repo=MessageRepository(session),
         product_service=ProductService(product_repo),
         order_service=OrderService(
-            OrderRepository(session), product_repo, customer_repo
+            OrderRepository(session),
+            product_repo,
+            customer_repo,
+            DeliveryRepository(session),
         ),
         knowledge_service=KnowledgeService(
             knowledge_repo=KnowledgeRepository(session),
