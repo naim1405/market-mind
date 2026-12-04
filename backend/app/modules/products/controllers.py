@@ -2,9 +2,11 @@ import uuid
 
 from fastapi import APIRouter, Query, status
 
+from app.integrations.cloudinary.signing import upload_signature
 from app.modules.pages.dependencies import PageIdDep
 from app.modules.products.dependencies import ProductServiceDep
 from app.modules.products.schemas import (
+    ImageUploadSignature,
     ProductAdminResponse,
     ProductCreate,
     ProductUpdate,
@@ -20,6 +22,12 @@ async def create_product(
     page_id: PageIdDep, data: ProductCreate, service: ProductServiceDep
 ):
     return await service.create_product(page_id, data)
+
+
+# the browser uploads straight to cloudinary with this, then sends the url in image_urls
+@router.post("/image-upload-signature", response_model=ImageUploadSignature)
+async def image_upload_signature(page_id: PageIdDep):
+    return upload_signature(folder=f"market-mind/pages/{page_id}/products")
 
 
 @router.get("/", response_model=list[ProductAdminResponse])

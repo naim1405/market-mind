@@ -58,3 +58,11 @@ class ProductAdminResponse(ProductPublicResponse):
     max_discount_pct: Decimal
     created_at: datetime
     updated_at: datetime
+
+
+class ImageUploadSignature(BaseModel):
+    cloud_name: str
+    api_key: str
+    folder: str
+    timestamp: int
+    signature: str
