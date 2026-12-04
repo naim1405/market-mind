@@ -14,8 +14,6 @@ from app.modules.knowledge.schemas import (
 from app.modules.pages.dependencies import PageIdDep
 from app.workers.tasks.embeddings import ingest_entry_task
 
-REINGEST_FIELDS = {"title", "content", "type"}
-
 router = APIRouter(prefix="/pages/{page_id}/knowledge", tags=["knowledge"])
 
 
@@ -42,12 +40,11 @@ async def list_entries(
     page_id: PageIdDep,
     service: KnowledgeServiceDep,
     type: KnowledgeType | None = None,
-    always_include: bool | None = None,
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
     return await service.list_entries(
-        page_id, type=type, always_include=always_include, limit=limit, offset=offset
+        page_id, type=type, limit=limit, offset=offset
     )
 
 
@@ -92,8 +89,8 @@ async def update_entry(
 ):
     entry = await service.update_entry(page_id, entry_id, data)
     await session.commit()  # the worker must see the new content
-    # only these change the chunks; always_include doesn't
-    if data.model_fields_set & REINGEST_FIELDS:
+    # every editable field changes the chunks; an empty PATCH doesn't
+    if data.model_fields_set:
         await ingest_entry_task.kiq(entry_id=entry.id)
     return entry
 

@@ -31,15 +31,12 @@ class KnowledgeRepository:
         self,
         page_id: uuid.UUID,
         type: KnowledgeType | None = None,
-        always_include: bool | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> list[KnowledgeEntry]:
         stmt = select(KnowledgeEntry).where(KnowledgeEntry.page_id == page_id)
         if type is not None:
             stmt = stmt.where(KnowledgeEntry.type == type)
-        if always_include is not None:
-            stmt = stmt.where(KnowledgeEntry.always_include == always_include)
         stmt = (
             stmt.order_by(KnowledgeEntry.created_at.desc()).limit(limit).offset(offset)
         )

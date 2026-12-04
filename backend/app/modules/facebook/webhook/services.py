@@ -71,12 +71,8 @@ class WebhookService:
             since=datetime.now(UTC) - HISTORY_MAX_AGE,
         )
 
-        core = await self.knowledge_service.list_entries(
-            page_id=page.id, always_include=True, limit=10
-        )
-        core_data: list[str] = [f"{item.title}\n{item.content}" for item in core]
         conversation_history = [
-            SystemMessage(content=build_system_prompt(page.name, core_data)),
+            SystemMessage(content=build_system_prompt(page.name)),
             *create_history_from_messages(history),
         ]
 
