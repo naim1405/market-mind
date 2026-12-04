@@ -179,8 +179,8 @@ async def search_knowledge_base(
 
     try:
         results = await ctx.knowledge_service.search(ctx.page.id, query, limit=4)
-    except httpx.HTTPError:
-        raise AppError("Knowledge base search failed")
+    except httpx.HTTPError as e:
+        raise AppError("Knowledge base search failed") from e
     return [chunk.content for chunk, distance in results]
 
 
