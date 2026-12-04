@@ -98,12 +98,12 @@ Items are in suggested build order. `[x]` = done.
 ## 5. Products
 
 ### Backend
-- [ ] Low-stock and out-of-stock filters
-- [ ] Quick stock update (PATCH stock only)
+- [x] Low-stock and out-of-stock filters (`?in_stock=true&max_stock=5`, `?in_stock=false`); keyword also matches SKU
+- [x] Quick stock update: the existing PATCH takes `{"stock_qty": n}` alone (tested)
 
 ### Frontend
 - [x] Products list with inline stock edit, out-of-stock filter, floor price shown to the owner
-- [ ] Low-stock filter (needs the backend filter)
+- [x] Low-stock filter, search by name or SKU, "AI can go to" price, load more
 
 ---
 
