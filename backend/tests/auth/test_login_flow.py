@@ -185,7 +185,8 @@ async def test_connect_facebook_pages_links_pages_to_the_user(db_session, page):
     from app.modules.pages.repositories import PagesRepository
 
     fb = AsyncMock()
-    fb.verify_code.return_value = SimpleNamespace(access_token="user-token")
+    fb.verify_code.return_value = SimpleNamespace(access_token="short-user-token")
+    fb.exchange_long_lived_token.return_value = "long-user-token"
     fb.get_me.return_value = FacebookUserSchema(
         id="fb-user-1",
         accounts=FacebookAccountsSchema(
@@ -202,6 +203,9 @@ async def test_connect_facebook_pages_links_pages_to_the_user(db_session, page):
     page_ids = await service.connect_facebook_pages("code", page.user_id)
 
     fb.subscribe_to_page.assert_not_awaited()  # the task does that
+    # pages are fetched with the long-lived token, so their tokens don't expire
+    fb.exchange_long_lived_token.assert_awaited_once_with("short-user-token")
+    fb.get_me.assert_awaited_once_with("long-user-token")
     connected = await PagesRepository(db_session).get_page_by_facebook_id("fb-page-2")
     assert connected.user_id == page.user_id
     assert page_ids == [connected.id]
