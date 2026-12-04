@@ -54,7 +54,6 @@ Items are in suggested build order. `[x]` = done.
 - [x] Per-page `assistant_enabled` flag; webhook skips replying when off (`PATCH /pages/{id}`, refuses to go live until setup is ready)
 - [x] Per-page delivery charges + delivery times (replace hardcoded `DELIVERY_CHARGES`): `delivery_rates` table, `GET/PUT /pages/{id}/delivery`
 - [x] Optional free-delivery threshold (`pages.free_delivery_min_total`)
-- [x] Knowledge readiness for the test chat: `knowledge_pending` in `/setup`, `POST /knowledge/reindex` re-queues stuck entries
 - [ ] Test-chat endpoint: run the agent in dry-run mode (no Messenger send, no real orders). Plan: run inside a savepoint and roll it back, return the new messages as the "why" trace, stateless history from the client, set `pages.tested_at`
 - [x] Product image upload + storage (signed direct upload to Cloudinary)
 - [ ] Product CSV import
