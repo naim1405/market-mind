@@ -56,7 +56,7 @@ Items are in suggested build order. `[x]` = done.
 - [x] Optional free-delivery threshold (`pages.free_delivery_min_total`)
 - [x] Test-chat endpoint: `POST /pages/{id}/test-chat`, dry run in a rolled-back savepoint, returns the reply plus the tool steps, sets `pages.tested_at`; needs the required setup steps done
 - [x] Product image upload + storage (signed direct upload to Cloudinary)
-- [ ] Product CSV import
+- [x] Product CSV import: `GET /products/import-template`, `POST /products/import?dry_run=`; upsert by SKU (blank cells keep the old value), all or nothing, images optional (`|`-separated urls)
 
 ### Frontend
 - [ ] Setup checklist replacing the overview until live; "Go live" disabled until required steps are done
