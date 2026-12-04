@@ -40,6 +40,8 @@ async def list_products(
     keyword: str | None = None,
     category: str | None = None,
     in_stock: bool | None = None,
+    # low stock: ?in_stock=true&max_stock=5
+    max_stock: int | None = Query(default=None, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
@@ -48,6 +50,7 @@ async def list_products(
         keyword=keyword,
         category=category,
         in_stock=in_stock,
+        max_stock=max_stock,
         limit=limit,
         offset=offset,
     )

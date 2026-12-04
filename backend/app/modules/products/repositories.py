@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,7 +32,13 @@ class ProductRepository:
     ) -> list[Product]:
         stmt = select(Product).where(Product.page_id == page_id)
         if keyword:
-            stmt = stmt.where(Product.name.ilike(f"%{keyword}%"))
+            # owners search by name or their own SKU code
+            stmt = stmt.where(
+                or_(
+                    Product.name.icontains(keyword, autoescape=True),
+                    Product.sku.icontains(keyword, autoescape=True),
+                )
+            )
         if category:
             stmt = stmt.where(Product.category == category)
         if in_stock is not None:
