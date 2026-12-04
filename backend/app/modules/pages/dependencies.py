@@ -6,6 +6,7 @@ from fastapi import Depends
 from app.core.exceptions.errors import NotFoundError
 from app.db.session import SessionDep
 from app.modules.pages.repositories import PagesRepository
+from app.modules.pages.services import PagesService
 from app.modules.users.dependencies import ShopOwnerDep
 
 
@@ -16,13 +17,11 @@ def get_pages_repository(session: SessionDep) -> PagesRepository:
 PagesRepositoryDep = Annotated[PagesRepository, Depends(get_pages_repository)]
 
 
-def get_pages_service(
-    pages_repo: PagesRepositoryDep,
-) -> PagesRepository:
-    return PagesRepository(session=pages_repo.db_session)
+def get_pages_service(pages_repo: PagesRepositoryDep) -> PagesService:
+    return PagesService(pages_repo)
 
 
-PagesServiceDep = Annotated[PagesRepository, Depends(get_pages_service)]
+PagesServiceDep = Annotated[PagesService, Depends(get_pages_service)]
 
 
 # every /pages/{page_id}/... route goes through here: a shop owner, and the page is theirs

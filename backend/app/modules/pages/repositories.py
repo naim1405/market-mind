@@ -1,11 +1,14 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.delivery.models import DeliveryRate
+from app.modules.knowledge.models import KnowledgeEntry, KnowledgeType
 from app.modules.pages.models import Pages
 from app.modules.pages.schemas import PageCreate
+from app.modules.products.models import Product
 
 
 class PagesRepository:
@@ -57,3 +60,15 @@ class PagesRepository:
         result = await self.db_session.execute(stmt)
         return list(result.scalars().all())
 
+
+    async def has_products(self, page_id: uuid.UUID) -> bool:
+        stmt = select(exists().where(Product.page_id == page_id))
+        return bool(await self.db_session.scalar(stmt))
+
+    async def knowledge_types(self, page_id: uuid.UUID) -> set[KnowledgeType]:
+        stmt = select(KnowledgeEntry.type).where(KnowledgeEntry.page_id == page_id).distinct()
+        return set((await self.db_session.scalars(stmt)).all())
+
+    async def count_delivery_rates(self, page_id: uuid.UUID) -> int:
+        stmt = select(func.count()).where(DeliveryRate.page_id == page_id)
+        return await self.db_session.scalar(stmt) or 0
