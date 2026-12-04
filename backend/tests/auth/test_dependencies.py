@@ -98,3 +98,40 @@ async def test_my_pages_lists_only_mine_without_tokens(client, page, db_session)
 
 async def test_my_pages_needs_login(anon_client):
     assert (await anon_client.get("/api/v1/me/pages/")).status_code == 401
+
+
+async def test_platform_admin_is_kept_out_of_shop_routes(anon_client, db_session, page):
+    from app.modules.users.models import UserRole
+
+    admin = User(email="admin@marketmind.app", role=UserRole.PLATFORM_ADMIN)
+    db_session.add(admin)
+    await db_session.flush()
+    headers = bearer(create_access_token(admin.id))
+
+    assert (await anon_client.get(url(page.id), headers=headers)).status_code == 403
+    assert (await anon_client.get("/api/v1/me/pages/", headers=headers)).status_code == 403
+    assert (await anon_client.get("/api/v1/auth/facebook", headers=headers)).status_code == 403
+
+
+async def test_require_role_lets_the_right_role_through():
+    from app.core.exceptions.errors import ForbiddenError
+    from app.modules.users.dependencies import require_role
+    from app.modules.users.models import UserRole
+
+    check = require_role(UserRole.PLATFORM_ADMIN)
+    admin = User(email="a@x.com", role=UserRole.PLATFORM_ADMIN)
+    assert await check(admin) is admin
+    with pytest.raises(ForbiddenError):
+        await check(User(email="o@x.com", role=UserRole.SHOP_OWNER))
+
+
+async def test_new_users_are_shop_owners(anon_client, db_session):
+    from sqlalchemy import select
+
+    from app.modules.users.models import UserRole
+
+    await anon_client.post(
+        "/api/v1/auth/register", json={"email": "new@shop.com", "password": "long-enough"}
+    )
+    user = await db_session.scalar(select(User).where(User.email == "new@shop.com"))
+    assert user.role == UserRole.SHOP_OWNER

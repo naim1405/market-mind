@@ -4,6 +4,8 @@ from decimal import Decimal
 # must be set before the app (and its settings/engine) are imported
 os.environ["DB_NAME"] = "market_mind_ai_test"
 
+from unittest.mock import AsyncMock
+
 import asyncpg
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -18,6 +20,8 @@ from app.db.session import get_session
 from app.main import app
 from app.modules.pages.models import Pages
 from app.modules.users.models import User
+from app.workers.tasks.embeddings import ingest_entry_task
+from app.workers.tasks.facebook import reply_to_page_message_task
 
 settings = get_settings()
 
@@ -71,7 +75,11 @@ async def db_session(engine):
 
 
 @pytest.fixture
-async def anon_client(db_session):
+async def anon_client(db_session, monkeypatch):
+    # tasks would go to Redis; API tests check the endpoint, not the worker
+    for task in (ingest_entry_task, reply_to_page_message_task):
+        monkeypatch.setattr(task, "kiq", AsyncMock())
+
     async def override_get_session():
         yield db_session
 
