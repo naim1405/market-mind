@@ -50,6 +50,9 @@ class WebhookService:
         if not page:
             # page is not connected to any user in our db
             return
+        if not page.assistant_enabled:
+            # not live yet (or switched off): the owner answers in their meta inbox
+            return
 
         # meta (and our task retries) can deliver the same message twice
         if await self.message_repo.message_exists(event.message.mid):
