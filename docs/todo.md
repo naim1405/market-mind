@@ -17,16 +17,18 @@ Items are in suggested build order. `[x]` = done.
 - [x] Facebook page connect for a logged-in shop owner (no tokens from the callback)
 - [x] Products, orders, customers, messages, knowledge CRUD
 - [x] RAG: chunking, embeddings, hybrid search, `search_knowledge_base` agent tool
-- [ ] Alembic migrations: `users.password_hash`, drop `knowledge_entries.always_include`
-- [ ] `users.role` column: `platform_admin` | `shop_owner` (customers stay in `customers`)
-- [ ] Role checks: dashboard endpoints need `shop_owner` + page ownership; admin endpoints need `platform_admin`
-- [ ] Mock `kiq` in the test `client` fixture so tests don't need Redis
+- [x] Alembic migrations: `users.password_hash`, drop `knowledge_entries.always_include`
+- [x] `users.role` column: `platform_admin` | `shop_owner` (customers stay in `customers`)
+- [x] Role checks: dashboard endpoints need `shop_owner` + page ownership; `PlatformAdminDep` ready for admin endpoints
+- [ ] A way to create the first platform admin (CLI command or set `users.role` by hand)
+- [x] Mock `kiq` in the test `client` fixture so tests don't need Redis
 
 ### Frontend
 - [x] Next.js + shadcn app, typed API client (openapi-fetch), token refresh
 - [x] Login, register, protected dashboard layout
-- [ ] App shell: sidebar, page switcher, assistant on/off indicator
-- [ ] Shared empty, loading and error states for lists
+- [x] App shell: sidebar, page switcher, last-used page, placeholder screens for each section
+- [ ] Assistant on/off indicator in the sidebar (needs the `assistant_enabled` flag from section 2)
+- [x] Shared empty, loading and error states for lists (`components/list-states.tsx`)
 
 ---
 
