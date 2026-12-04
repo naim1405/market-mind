@@ -1300,6 +1300,7 @@ export interface operations {
                 keyword?: string | null;
                 category?: string | null;
                 in_stock?: boolean | null;
+                max_stock?: number | null;
                 limit?: number;
                 offset?: number;
             };
