@@ -14,7 +14,8 @@ class ProductBase(BaseModel):
     description: str | None = None
     selling_price: Decimal = Price
     stock_qty: int = Field(default=0, ge=0)
-    image_urls: list[str] = Field(min_length=1)
+    # may be empty (e.g. after a csv import); the dashboard flags products without photos
+    image_urls: list[str] = Field(default_factory=list)
 
 
 class ProductCreate(ProductBase):
@@ -41,7 +42,7 @@ class ProductUpdate(BaseModel):
     )
     max_discount_pct: Decimal | None = Field(default=None, ge=0, le=100)
     stock_qty: int | None = Field(default=None, ge=0)
-    image_urls: list[str] | None = Field(default=None, min_length=1)
+    image_urls: list[str] | None = None
 
 
 # returned to customers: never includes the margin guardrails
@@ -66,3 +67,21 @@ class ImageUploadSignature(BaseModel):
     folder: str
     timestamp: int
     signature: str
+
+
+class ImportRowError(BaseModel):
+    # the spreadsheet's line number (the header is line 1)
+    row: int
+    # None when the problem is the row as a whole, e.g. floor above selling price
+    column: str | None
+    message: str
+
+
+class ProductImportResult(BaseModel):
+    # false on a dry run, or when any row has an error (then nothing is saved)
+    imported: bool
+    created: int
+    updated: int
+    errors: list[ImportRowError]
+    # columns in the file we don't know, so the owner can spot typos
+    ignored_columns: list[str]

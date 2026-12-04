@@ -1,6 +1,7 @@
 import uuid
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.products.models import Product
@@ -81,5 +82,22 @@ class ProductRepository:
             update(Product)
             .where(Product.id == product_id)
             .values(stock_qty=Product.stock_qty + quantity)
+        )
+        await self.db_session.execute(stmt)
+
+    async def existing_skus(self, page_id: uuid.UUID, skus: list[str]) -> set[str]:
+        stmt = select(Product.sku).where(Product.page_id == page_id, Product.sku.in_(skus))
+        return set((await self.db_session.scalars(stmt)).all())
+
+    # insert, or on an existing (page_id, sku) overwrite only the `update` columns
+    async def upsert_product(self, page_id: uuid.UUID, values: dict, update_values: dict) -> None:
+        stmt = (
+            insert(Product)
+            .values(page_id=page_id, **values)
+            .on_conflict_do_update(
+                index_elements=[Product.page_id, Product.sku],
+                # the orm's onupdate doesn't fire for an upsert
+                set_={**update_values, "updated_at": func.now()},
+            )
         )
         await self.db_session.execute(stmt)

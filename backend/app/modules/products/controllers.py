@@ -1,14 +1,17 @@
 import uuid
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, UploadFile, status
 
+from app.core.exceptions.errors import BadRequestError
 from app.integrations.cloudinary.signing import upload_signature
 from app.modules.pages.dependencies import PageIdDep
 from app.modules.products.dependencies import ProductServiceDep
+from app.modules.products.importer import template_csv
 from app.modules.products.schemas import (
     ImageUploadSignature,
     ProductAdminResponse,
     ProductCreate,
+    ProductImportResult,
     ProductUpdate,
 )
 
@@ -48,6 +51,33 @@ async def list_products(
         limit=limit,
         offset=offset,
     )
+
+
+MAX_IMPORT_BYTES = 1024 * 1024
+
+
+# declared before /{product_id} so "import-template" isn't parsed as a product id
+@router.get("/import-template", response_class=Response)
+async def import_template(page_id: PageIdDep):
+    return Response(
+        content=template_csv(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="products-template.csv"'},
+    )
+
+
+# dry_run=true checks the file and reports what would change, without saving
+@router.post("/import", response_model=ProductImportResult)
+async def import_products(
+    page_id: PageIdDep,
+    file: UploadFile,
+    service: ProductServiceDep,
+    dry_run: bool = False,
+):
+    raw = await file.read(MAX_IMPORT_BYTES + 1)
+    if len(raw) > MAX_IMPORT_BYTES:
+        raise BadRequestError("The file is larger than 1 MB.")
+    return await service.import_products(page_id, raw, dry_run)
 
 
 @router.get("/{product_id}", response_model=ProductAdminResponse)
