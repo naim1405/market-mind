@@ -83,13 +83,13 @@ Items are in suggested build order. `[x]` = done.
 ## 4. Orders
 
 ### Backend
-- [ ] Search orders by name, phone or order number
-- [ ] Bulk status update
+- [x] Search orders by name, phone or order number (`?q=`), several statuses at once (`?status=a&status=b`)
+- [x] Bulk status update: `POST /orders/bulk-status`, per-order results, booking stays one at a time (needs a tracking id)
 - [ ] Link an order to its conversation (customer + time window)
 
 ### Frontend
 - [x] Orders list with work-based tabs (To book · On the way · Delivered · Returned/cancelled)
-- [ ] Orders search + bulk select (needs the backend items above)
+- [x] Orders search (all statuses), bulk select with per-order results, load more
 - [x] Order detail: progress tracker, status actions (booking asks for the tracking id), items with agreed price, address, "Copy for courier"
 - [ ] Order detail: the conversation behind the order (placeholder card for now)
 
