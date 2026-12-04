@@ -14,8 +14,9 @@ Thousands of Facebook and Instagram commerce (F-commerce) pages in Bangladesh ha
 
 ## Who It Is For
 
-- **Primary Users:** Bangladeshi F-commerce shop owners and page moderators managing daily Messenger/DM inquiries, inventory, and parcel dispatches.
-- **Secondary Users:** Online shoppers asking about products, negotiating prices, placing orders, checking store policies, and tracking their parcels.
+- **Shop owners:** Bangladeshi F-commerce shop owners and page moderators managing daily Messenger/DM inquiries, inventory, and parcel dispatches. They use the Market Mind dashboard.
+- **Customers:** Online shoppers asking about products, negotiating prices, placing orders, checking store policies, and tracking their parcels. They talk to the shop on Messenger only and never log in.
+- **Platform admin:** the Market Mind team, managing shops and subscriptions.
 
 ---
 
@@ -26,7 +27,8 @@ Thousands of Facebook and Instagram commerce (F-commerce) pages in Bangladesh ha
 - **Order Confirmation & Parcel Tracking:** Confirms orders, deducts inventory, applies zone-based delivery charges (Inside/Sub/Outside Dhaka), books parcels with tracking IDs, and reports live parcel status.
 - **Shop Policy & Sizing Q&A (RAG):** Answers delivery, return/exchange, and sizing questions grounded in the store's knowledge base—and clearly states when something isn't covered.
 - **Owner Copilot & MCP Server:** Lets shop owners check stock, review orders awaiting dispatch, and manage operations either in-app or from external AI clients (via MCP over HTTP `/mcp` and `stdio`).
-- **Role-Based Access Control:** Separate `admin` (shop owner) and `customer` roles protecting catalog, pricing limits, and parcel updates.
+- **Handoffs to the Meta inbox:** Passes chats it can't handle to the shop owner in Meta's Page Inbox and stays quiet until given back.
+- **Role-Based Access Control:** `shop_owner` accounts see only their own pages' catalog, pricing limits and orders; `platform_admin` manages shops and subscriptions. Customers have no account.
 
 ---
 
