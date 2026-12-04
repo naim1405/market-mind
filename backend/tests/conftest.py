@@ -18,12 +18,20 @@ from app.core.security import create_access_token
 from app.db.base import Base
 from app.db.session import get_session
 from app.main import app
+from app.modules.delivery.models import DeliveryRate
+from app.modules.orders.models import DeliveryZone
 from app.modules.pages.models import Pages
 from app.modules.users.models import User
 from app.workers.tasks.embeddings import ingest_entry_task
 from app.workers.tasks.facebook import reply_to_page_message_task, subscribe_page_task
 
 settings = get_settings()
+
+DELIVERY_CHARGES = {
+    DeliveryZone.INSIDE_DHAKA: Decimal("60.00"),
+    DeliveryZone.SUB_DHAKA: Decimal("100.00"),
+    DeliveryZone.OUTSIDE_DHAKA: Decimal("120.00"),
+}
 
 
 @pytest.fixture(scope="session")
@@ -101,10 +109,20 @@ async def page(db_session):
     user = User(email="owner@example.com", name="Owner", facebook_id="fb-user-1")
     db_session.add(user)
     await db_session.flush()
+    # a live page with delivery set up, like most tests assume
     page = Pages(
-        facebook_id="fb-page-1", name="Test Shop", access_token="token", user_id=user.id
+        facebook_id="fb-page-1",
+        name="Test Shop",
+        access_token="token",
+        user_id=user.id,
+        assistant_enabled=True,
     )
     db_session.add(page)
+    await db_session.flush()
+    db_session.add_all(
+        DeliveryRate(page_id=page.id, zone=zone, charge=charge, min_days=1, max_days=3)
+        for zone, charge in DELIVERY_CHARGES.items()
+    )
     await db_session.flush()
     return page
 

@@ -151,3 +151,22 @@ async def test_duplicate_tracking_id_conflicts(client, page, product):
         url(page.id, b["id"]), json={"status": "booked", "tracking_id": "T-1"}
     )
     assert res.status_code == 409
+
+
+async def test_free_delivery_at_threshold(client, db_session, page, product):
+    page.free_delivery_min_total = 2600  # 2 x 1300
+    await db_session.flush()
+    body = await create(client, page, product)
+    assert body["delivery_charge"] == "0.00"
+    assert body["total_amount"] == "2600.00"
+
+
+async def test_no_delivery_rates_is_a_clear_error(client, db_session, page, product):
+    from sqlalchemy import delete
+
+    from app.modules.delivery.models import DeliveryRate
+
+    await db_session.execute(delete(DeliveryRate).where(DeliveryRate.page_id == page.id))
+    res = await client.post(url(page.id), json=order_body(product))
+    assert res.status_code == 400
+    assert "Delivery charges" in res.text
