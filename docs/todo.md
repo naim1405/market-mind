@@ -59,12 +59,13 @@ Items are in suggested build order. `[x]` = done.
 - [x] Product CSV import: `GET /products/import-template`, `POST /products/import?dry_run=`; upsert by SKU (blank cells keep the old value), all or nothing, images optional (`|`-separated urls)
 
 ### Frontend
-- [ ] Setup checklist replacing the overview until live; "Go live" disabled until required steps are done
-- [ ] Add/edit product form with the live "assistant can go down to ৳X" preview
-- [ ] Shop info & policies: topic list mapped to knowledge types, editor, "Try a question" (uses `/knowledge/search`)
-- [ ] Delivery charges form with order-total preview
-- [ ] Test-the-assistant screen with "why it answered that" panel
-- [ ] Go-live screen: recap, handoff rules, one switch
+- [x] Setup checklist replacing the overview until live; "Go live" disabled until required steps are done
+- [x] Add/edit product form with the live "assistant can go down to ৳X" preview
+- [x] Shop info & policies: topic list mapped to knowledge types, editor, "Try a question" (uses `/knowledge/search`)
+- [x] Delivery charges form with order-total preview
+- [x] Test-the-assistant screen with "why it answered that" panel
+- [x] Go-live screen: recap, one switch (handoff rules wait for section 7; it says "reply from your Meta inbox" for now)
+- [x] Products list + CSV import screen; assistant on/off switch in Settings
 
 ---
 
