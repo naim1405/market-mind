@@ -22,14 +22,12 @@ class KnowledgeEntryCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     # per-type limit is checked in the service, since an update may change only one of the two
     content: str = Field(min_length=1, max_length=LONG_CONTENT_MAX)
-    always_include: bool = False
 
 
 class KnowledgeEntryUpdate(BaseModel):
     type: KnowledgeType | None = None
     title: str | None = Field(default=None, min_length=1, max_length=200)
     content: str | None = Field(default=None, min_length=1, max_length=LONG_CONTENT_MAX)
-    always_include: bool | None = None
 
 
 class KnowledgeEntryResponse(BaseModel):
@@ -38,7 +36,6 @@ class KnowledgeEntryResponse(BaseModel):
     type: KnowledgeType
     title: str
     content: str
-    always_include: bool
     created_at: datetime
     updated_at: datetime
 

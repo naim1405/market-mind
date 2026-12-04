@@ -45,7 +45,6 @@ class KnowledgeEntry(Base, TimeStampMixin):
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     # core policies (COD, delivery, returns) the AI always gets; the rest is looked up
-    always_include: Mapped[bool] = mapped_column(nullable=False, server_default="false")
 
     __table_args__ = (
         Index(
