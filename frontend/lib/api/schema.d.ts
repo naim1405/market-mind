@@ -21,6 +21,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register */
+        post: operations["register_api_v1_auth_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login */
+        post: operations["login_api_v1_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/facebook": {
         parameters: {
             query?: never;
@@ -28,8 +62,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Login By Facebook */
-        get: operations["login_by_facebook_api_v1_auth_facebook_get"];
+        /** Connect Facebook */
+        get: operations["connect_facebook_api_v1_auth_facebook_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -294,6 +328,11 @@ export interface components {
          * @enum {string}
          */
         DeliveryZone: "inside_dhaka" | "sub_dhaka" | "outside_dhaka";
+        /** FacebookConnectUrl */
+        FacebookConnectUrl: {
+            /** Url */
+            url: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -364,6 +403,16 @@ export interface components {
          * @enum {string}
          */
         KnowledgeType: "faq" | "shop_info" | "return_policy" | "privacy_policy" | "shipping_policy";
+        /** LoginRequest */
+        LoginRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Password */
+            password: string;
+        };
         /** OrderCreate */
         OrderCreate: {
             /** Customer Psid */
@@ -591,6 +640,18 @@ export interface components {
             /** Image Urls */
             image_urls?: string[] | null;
         };
+        /** RegisterRequest */
+        RegisterRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Password */
+            password: string;
+            /** Name */
+            name?: string | null;
+        };
         /** Token */
         Token: {
             /** Access Token */
@@ -687,7 +748,73 @@ export interface operations {
             };
         };
     };
-    login_by_facebook_api_v1_auth_facebook_get: {
+    register_api_v1_auth_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Token"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_api_v1_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Token"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_facebook_api_v1_auth_facebook_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -702,7 +829,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FacebookConnectUrl"];
                 };
             };
         };
