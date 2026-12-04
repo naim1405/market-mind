@@ -13,7 +13,7 @@ class PagesRepository:
         self.db_session = session
 
     # upsert page
-    async def upsert_page(self, page_data: PageCreate):
+    async def upsert_page(self, page_data: PageCreate) -> Pages:
         stmt = (
             insert(Pages)
             .values(
@@ -35,9 +35,12 @@ class PagesRepository:
         )
 
         result = await self.db_session.execute(stmt)
-        return result.scalar_one_or_none()
+        return result.scalar_one()
 
     # get page by facebook page id
+    async def get_page_by_id(self, page_id: uuid.UUID) -> Pages | None:
+        return await self.db_session.get(Pages, page_id)
+
     async def get_page_by_facebook_id(self, facebook_id: str) -> Pages | None:
         stmt = select(Pages).where(Pages.facebook_id == facebook_id)
         result = await self.db_session.execute(stmt)

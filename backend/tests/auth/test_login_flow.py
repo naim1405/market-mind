@@ -13,6 +13,7 @@ from app.core.security import (
 from app.modules.auth.repositories import AuthRepository
 from app.modules.auth.services import AuthService
 from app.modules.users.repositories import UserRepository
+from app.workers.tasks.facebook import subscribe_page_task
 
 pytestmark = pytest.mark.anyio
 
@@ -123,10 +124,14 @@ async def test_callback_rejects_unsigned_state_even_if_cookie_matches(anon_clien
 async def test_callback_connects_pages_and_issues_no_tokens(anon_client, page):
     state = create_state_token(page.user_id)
     anon_client.cookies.set("oauth_state", state)
-    with patch.object(AuthService, "connect_facebook_pages", AsyncMock()) as connect:
+    with patch.object(
+        AuthService, "connect_facebook_pages", AsyncMock(return_value=[page.id])
+    ) as connect:
         res = await anon_client.get(f"{AUTH}/facebook/callback", params={"code": "c", "state": state})
 
     connect.assert_awaited_once_with("c", page.user_id)
+    # subscribing to the page's webhook is queued, not done inside the redirect
+    subscribe_page_task.kiq.assert_awaited_once_with(page_id=page.id)
     assert res.headers["location"] == f"{get_settings().FRONTEND_URL}/?facebook=connected"
     assert not any(h.startswith("refresh_token=") for h in res.headers.get_list("set-cookie"))
 
@@ -194,8 +199,33 @@ async def test_connect_facebook_pages_links_pages_to_the_user(db_session, page):
         pages_repo=PagesRepository(db_session),
     )
 
-    await service.connect_facebook_pages("code", page.user_id)
+    page_ids = await service.connect_facebook_pages("code", page.user_id)
 
-    fb.subscribe_to_page.assert_awaited_once_with(page_id="fb-page-2", page_access_token="pt")
+    fb.subscribe_to_page.assert_not_awaited()  # the task does that
     connected = await PagesRepository(db_session).get_page_by_facebook_id("fb-page-2")
     assert connected.user_id == page.user_id
+    assert page_ids == [connected.id]
+
+
+async def test_subscribe_page_task_uses_the_stored_page_token(db_session, page):
+    fb = AsyncMock()
+    fb.subscribe_to_page.return_value = True
+    await subscribe_page_task(page.id, session=db_session, facebook_client=fb)
+    fb.subscribe_to_page.assert_awaited_once_with(
+        page_id=page.facebook_id, page_access_token=page.access_token
+    )
+
+
+async def test_subscribe_page_task_raises_when_facebook_refuses(db_session, page):
+    fb = AsyncMock()
+    fb.subscribe_to_page.return_value = False
+    with pytest.raises(RuntimeError):  # so taskiq retries it
+        await subscribe_page_task(page.id, session=db_session, facebook_client=fb)
+
+
+async def test_subscribe_page_task_skips_a_deleted_page(db_session):
+    import uuid
+
+    fb = AsyncMock()
+    await subscribe_page_task(uuid.uuid4(), session=db_session, facebook_client=fb)
+    fb.subscribe_to_page.assert_not_awaited()

@@ -73,16 +73,16 @@ class AuthService:
         return "https://www.facebook.com/v25.0/dialog/oauth?" + urlencode(params)
 
     # links the pages the user granted to their (already logged-in) account; no tokens issued
-    async def connect_facebook_pages(self, code: str, user_id: uuid.UUID) -> None:
+    # returns the connected pages' ids; the caller queues their webhook subscription
+    async def connect_facebook_pages(
+        self, code: str, user_id: uuid.UUID
+    ) -> list[uuid.UUID]:
         verified_code = await self.facebook_client.verify_code(code)
         me = await self.facebook_client.get_me(verified_code.access_token)
 
+        page_ids = []
         for page in me.accounts.data if me.accounts else []:
-            # TODO: move subscribe to webhook to a background task
-            await self.facebook_client.subscribe_to_page(
-                page_id=page.id, page_access_token=page.access_token
-            )
-            await self.pages_repo.upsert_page(
+            saved = await self.pages_repo.upsert_page(
                 PageCreate(
                     name=page.name,
                     facebook_id=page.id,
@@ -90,6 +90,8 @@ class AuthService:
                     user_id=user_id,
                 )
             )
+            page_ids.append(saved.id)
+        return page_ids
 
     async def issue_tokens(self, user_id: uuid.UUID) -> tuple[str, str]:
         access_token = create_access_token(user_id)

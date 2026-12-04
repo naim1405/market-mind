@@ -9,6 +9,7 @@ from fastapi.responses import RedirectResponse
 from app.core.config import get_settings
 from app.core.exceptions.errors import BadRequestError, UnauthorizedError
 from app.core.security import create_state_token, decode_state_token
+from app.db.session import SessionDep
 from app.modules.auth.dependencies import AuthServiceDep
 from app.modules.auth.schemas import (
     FacebookConnectUrl,
@@ -17,6 +18,7 @@ from app.modules.auth.schemas import (
     Token,
 )
 from app.modules.users.dependencies import ShopOwnerDep
+from app.workers.tasks.facebook import subscribe_page_task
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -74,6 +76,7 @@ async def connect_facebook(
 @router.get("/facebook/callback")
 async def facebook_callback(
     service: AuthServiceDep,
+    session: SessionDep,
     code: str | None = None,
     state: str | None = None,
     error: str | None = None,
@@ -90,7 +93,10 @@ async def facebook_callback(
     if not payload:
         raise BadRequestError("Connect link expired, please try again")
 
-    await service.connect_facebook_pages(code, uuid.UUID(payload["sub"]))
+    page_ids = await service.connect_facebook_pages(code, uuid.UUID(payload["sub"]))
+    await session.commit()  # the worker must see the pages before subscribing them
+    for page_id in page_ids:
+        await subscribe_page_task.kiq(page_id=page_id)
 
     # no tokens here: the user is already logged in to the dashboard
     response = RedirectResponse(f"{frontend}/?facebook=connected")
