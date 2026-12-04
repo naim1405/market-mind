@@ -51,7 +51,11 @@ export default function PageShell({ children }: { children: React.ReactNode }) {
 
   return (
     <PageContext
-      value={{ page: current, reloadPages: () => setAttempt((n) => n + 1) }}
+      value={{
+        page: current,
+        pages,
+        reloadPages: () => setAttempt((n) => n + 1),
+      }}
     >
       <AppShell pages={pages} current={current} onConnectError={setError}>
         <Suspense>

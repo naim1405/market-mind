@@ -6,6 +6,8 @@ import type { Page } from "@/lib/pages"
 
 type PageContextValue = {
   page: Page
+  // every page this owner has connected
+  pages: Page[]
   // refetch the pages, e.g. after the assistant is switched on or off
   reloadPages: () => void
 }
