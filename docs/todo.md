@@ -36,7 +36,8 @@ Items are in suggested build order. `[x]` = done.
 
 ### Backend
 - [x] `GET /auth/facebook` → dialog URL + signed state cookie; callback links pages
-- [ ] Move webhook subscription in the callback to a taskiq task
+- [x] Move webhook subscription in the callback to a taskiq task
+- [x] Exchange the login token for a long-lived user token, so page tokens never expire
 - [ ] Disconnect page endpoint (unsubscribe webhook, keep or delete data: decide)
 - [ ] Detect expired Facebook page tokens and expose `needs_reconnect` on pages
 
