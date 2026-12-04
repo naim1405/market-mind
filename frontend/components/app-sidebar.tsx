@@ -52,55 +52,69 @@ export function AppSidebar({
   onConnectError,
 }: {
   pages: Page[]
-  current: Page
+  current?: Page
   onConnectError: (message: string) => void
 }) {
   const pathname = usePathname()
   const router = useRouter()
   const { logout } = useAuth()
-  const base = `/pages/${current.id}`
+  const base = current ? `/pages/${current.id}` : ""
 
   return (
     <Sidebar>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
-                <span className="flex size-8 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">
-                  {current.name.charAt(0)}
+            {!current ? (
+              <div className="flex h-12 items-center gap-2 px-2">
+                <span className="flex size-8 items-center justify-center rounded-md bg-muted text-sm font-semibold">
+                  M
                 </span>
-                <span className="flex min-w-0 flex-col text-left">
-                  <span className="text-xs text-muted-foreground">Page</span>
-                  <span className="truncate font-medium">{current.name}</span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="font-medium">Market Mind</span>
+                  <span className="text-xs text-muted-foreground">
+                    No page connected yet
+                  </span>
                 </span>
-                <ChevronsUpDownIcon className="ml-auto" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-56">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Your pages</DropdownMenuLabel>
-                  {pages.map((page) => (
+              </div>
+            ) : (
+              <DropdownMenu>
+                <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
+                  <span className="flex size-8 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">
+                    {current.name.charAt(0)}
+                  </span>
+                  <span className="flex min-w-0 flex-col text-left">
+                    <span className="text-xs text-muted-foreground">Page</span>
+                    <span className="truncate font-medium">{current.name}</span>
+                  </span>
+                  <ChevronsUpDownIcon className="ml-auto" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-56">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Your pages</DropdownMenuLabel>
+                    {pages.map((page) => (
+                      <DropdownMenuItem
+                        key={page.id}
+                        onClick={() => router.push(`/pages/${page.id}`)}
+                      >
+                        {page.name}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
                     <DropdownMenuItem
-                      key={page.id}
-                      onClick={() => router.push(`/pages/${page.id}`)}
+                      onClick={async () =>
+                        onConnectError(await startFacebookConnect())
+                      }
                     >
-                      {page.name}
+                      <PlusIcon />
+                      Connect another page
                     </DropdownMenuItem>
-                  ))}
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    onClick={async () =>
-                      onConnectError(await startFacebookConnect())
-                    }
-                  >
-                    <PlusIcon />
-                    Connect another page
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -109,18 +123,36 @@ export function AppSidebar({
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {NAV.map(({ href, label, icon: Icon }) => (
-                <SidebarMenuItem key={label}>
-                  <SidebarMenuButton
-                    render={<Link href={base + href} />}
-                    isActive={pathname === base + href}
-                  >
-                    <Icon />
-                    <span>{label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {NAV.map(({ href, label, icon: Icon }) =>
+                current ? (
+                  <SidebarMenuItem key={label}>
+                    <SidebarMenuButton
+                      render={<Link href={base + href} />}
+                      isActive={pathname === base + href}
+                    >
+                      <Icon />
+                      <span>{label}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ) : (
+                  // no page yet: show what's coming, but only Overview (this screen) works
+                  <SidebarMenuItem key={label}>
+                    <SidebarMenuButton
+                      isActive={href === ""}
+                      disabled={href !== ""}
+                    >
+                      <Icon />
+                      <span>{label}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )
+              )}
             </SidebarMenu>
+            {!current && (
+              <p className="px-2 pt-2 text-xs text-muted-foreground">
+                Connect a Facebook page to unlock the rest.
+              </p>
+            )}
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>

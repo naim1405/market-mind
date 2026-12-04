@@ -4,10 +4,10 @@ import { CheckIcon, XIcon } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useState } from "react"
 
+import { AppShell } from "@/components/app-shell"
 import { ConnectResult } from "@/components/connect-result"
 import { FullPageSpinner } from "@/components/full-page-spinner"
 import { ListError } from "@/components/list-states"
-import { ThemeToggle } from "@/components/theme-toggle"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -19,7 +19,6 @@ import {
 } from "@/components/ui/card"
 import { Spinner } from "@/components/ui/spinner"
 import { api, errorMessage } from "@/lib/api/client"
-import { useAuth } from "@/lib/auth"
 import { lastPage, startFacebookConnect } from "@/lib/pages"
 
 const PERMISSIONS = [
@@ -80,7 +79,6 @@ function Home() {
 
 // a new shop owner has nothing to manage until a page is connected
 function FirstRun() {
-  const { logout } = useAuth()
   const [error, setError] = useState<string | null>(null)
   const [connecting, setConnecting] = useState(false)
 
@@ -91,18 +89,11 @@ function FirstRun() {
   }
 
   return (
-    <main className="flex min-h-svh flex-col">
-      <header className="flex items-center justify-between px-6 py-3">
-        <span className="font-medium">Market Mind</span>
-        <div className="flex items-center gap-1">
-          <ThemeToggle />
-          <Button variant="ghost" size="sm" onClick={logout}>
-            Log out
-          </Button>
-        </div>
-      </header>
-      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-4 p-4">
-        <ConnectResult />
+    <AppShell pages={[]} onConnectError={setError}>
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 py-8">
+        <Suspense>
+          <ConnectResult />
+        </Suspense>
         {error && <ListError message={error} />}
         <Card>
           <CardHeader>
@@ -143,7 +134,10 @@ function FirstRun() {
             </Button>
           </CardFooter>
         </Card>
+        <p className="text-center text-sm text-muted-foreground">
+          You can connect more pages later from the page menu.
+        </p>
       </div>
-    </main>
+    </AppShell>
   )
 }

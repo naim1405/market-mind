@@ -42,8 +42,8 @@ Items are in suggested build order. `[x]` = done.
 - [ ] Detect expired Facebook page tokens and expose `needs_reconnect` on pages
 
 ### Frontend
-- [ ] First-run screen: permissions explained, "Continue with Facebook", cancelled notice (`?facebook=denied`)
-- [ ] Disabled (not hidden) nav until a page is connected
+- [x] First-run screen: permissions explained, "Continue with Facebook", cancelled notice (`?facebook=denied`)
+- [x] Disabled (not hidden) nav until a page is connected
 
 ---
 

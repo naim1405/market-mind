@@ -3,17 +3,10 @@
 import { useParams, useRouter } from "next/navigation"
 import { Suspense, useEffect, useState } from "react"
 
-import { AppSidebar } from "@/components/app-sidebar"
+import { AppShell } from "@/components/app-shell"
 import { ConnectResult } from "@/components/connect-result"
 import { FullPageSpinner } from "@/components/full-page-spinner"
 import { ListError } from "@/components/list-states"
-import { ThemeToggle } from "@/components/theme-toggle"
-import { Separator } from "@/components/ui/separator"
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar"
 import { api, errorMessage } from "@/lib/api/client"
 import { type Page, rememberPage } from "@/lib/pages"
 
@@ -56,27 +49,12 @@ export default function PageShell({ children }: { children: React.ReactNode }) {
   if (!pages || !current) return <FullPageSpinner />
 
   return (
-    <SidebarProvider>
-      <AppSidebar pages={pages} current={current} onConnectError={setError} />
-      <SidebarInset>
-        <header className="flex h-12 items-center gap-2 px-4">
-          <SidebarTrigger />
-          <Separator orientation="vertical" className="h-4" />
-          <span className="truncate text-sm text-muted-foreground">
-            {current.name}
-          </span>
-          <div className="ml-auto">
-            <ThemeToggle />
-          </div>
-        </header>
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 md:p-6">
-          <Suspense>
-            <ConnectResult />
-          </Suspense>
-          {error && <ListError message={error} />}
-          {children}
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+    <AppShell pages={pages} current={current} onConnectError={setError}>
+      <Suspense>
+        <ConnectResult />
+      </Suspense>
+      {error && <ListError message={error} />}
+      {children}
+    </AppShell>
   )
 }
