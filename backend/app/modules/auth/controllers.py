@@ -1,5 +1,6 @@
 # handle http
 import secrets
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Response, status
@@ -7,8 +8,15 @@ from fastapi.responses import RedirectResponse
 
 from app.core.config import get_settings
 from app.core.exceptions.errors import BadRequestError, UnauthorizedError
+from app.core.security import create_state_token, decode_state_token
 from app.modules.auth.dependencies import AuthServiceDep
-from app.modules.auth.schemas import Token
+from app.modules.auth.schemas import (
+    FacebookConnectUrl,
+    LoginRequest,
+    RegisterRequest,
+    Token,
+)
+from app.modules.users.dependencies import CurrentUserDep
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -36,15 +44,31 @@ async def auth_root(service: AuthServiceDep):
     return service.hello_auth()
 
 
-@router.get("/facebook")
-async def login_by_facebook(service: AuthServiceDep):
-    state = secrets.token_urlsafe(32)
-    response = RedirectResponse(url=service.login_by_facebook(state))
+@router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
+async def register(data: RegisterRequest, response: Response, service: AuthServiceDep):
+    access_token, refresh_token = await service.register(data)
+    set_refresh_cookie(response, refresh_token)
+    return Token(access_token=access_token)
+
+
+@router.post("/login", response_model=Token)
+async def login(data: LoginRequest, response: Response, service: AuthServiceDep):
+    access_token, refresh_token = await service.login(data)
+    set_refresh_cookie(response, refresh_token)
+    return Token(access_token=access_token)
+
+
+# the dashboard fetches this with its bearer token, then sends the browser to the url
+@router.get("/facebook", response_model=FacebookConnectUrl)
+async def connect_facebook(
+    user: CurrentUserDep, response: Response, service: AuthServiceDep
+):
+    state = create_state_token(user.id)
     response.set_cookie(
         STATE_COOKIE, state, max_age=600, path=f"{AUTH_PATH}/facebook",
         httponly=True, secure=not get_settings().DEBUG, samesite="lax",
     )
-    return response
+    return FacebookConnectUrl(url=service.facebook_dialog_url(state))
 
 
 @router.get("/facebook/callback")
@@ -58,16 +82,18 @@ async def facebook_callback(
     frontend = get_settings().FRONTEND_URL
     if error:
         # user cancelled on facebook's dialog
-        return RedirectResponse(f"{frontend}/login?error=facebook_denied")
-    # the state must come back from the same browser that started the login (login CSRF)
+        return RedirectResponse(f"{frontend}/?facebook=denied")
+    # the state must come back to the same browser that started it (login CSRF)
     if not code or not state or not oauth_state or not secrets.compare_digest(state, oauth_state):
-        raise BadRequestError("Invalid login state, please try again")
+        raise BadRequestError("Invalid connect state, please try again")
+    payload = decode_state_token(state)
+    if not payload:
+        raise BadRequestError("Connect link expired, please try again")
 
-    refresh_token = await service.handle_facebook_callback(code)
+    await service.connect_facebook_pages(code, uuid.UUID(payload["sub"]))
 
-    # tokens never go in the url: the dashboard calls POST /auth/refresh on load
-    response = RedirectResponse(frontend)
-    set_refresh_cookie(response, refresh_token)
+    # no tokens here: the user is already logged in to the dashboard
+    response = RedirectResponse(f"{frontend}/?facebook=connected")
     response.delete_cookie(STATE_COOKIE, path=f"{AUTH_PATH}/facebook")
     return response
 

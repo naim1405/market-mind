@@ -2,20 +2,24 @@
 import uuid
 from urllib.parse import urlencode
 
+from sqlalchemy.exc import IntegrityError
+
 from app.core.config import get_settings
-from app.core.exceptions.errors import UnauthorizedError
+from app.core.exceptions.errors import ConflictError, UnauthorizedError
 from app.core.security import (
     create_access_token,
     create_refresh_token,
     decode_refresh_token,
+    hash_password,
     hash_token,
+    verify_password,
 )
 from app.modules.auth.repositories import AuthRepository
+from app.modules.auth.schemas import LoginRequest, RegisterRequest
 from app.modules.facebook.client import FacebookClient
 from app.modules.pages.repositories import PagesRepository
 from app.modules.pages.schemas import PageCreate
 from app.modules.users.repositories import UserRepository
-from app.modules.users.schemas import UserCreate
 
 
 class AuthService:
@@ -31,63 +35,61 @@ class AuthService:
         self.user_repo = user_repo
         self.pages_repo = pages_repo
 
-    def hello_auth(self):
-        return {"message": "Hello from AuthService"}
 
-    # state: random value the controller also stores in a cookie, checked on callback
-    def login_by_facebook(self, state: str):
+    async def register(self, data: RegisterRequest) -> tuple[str, str]:
+        try:
+            user = await self.user_repo.create_user(
+                email=data.email.lower(),
+                name=data.name,
+                password_hash=hash_password(data.password),
+            )
+        except IntegrityError:
+            raise ConflictError("An account with this email")
+        return await self.issue_tokens(user.id)
+
+    async def login(self, data: LoginRequest) -> tuple[str, str]:
+        user = await self.user_repo.get_user_by_email(data.email.lower())
+        # one message for every failure, so the response doesn't reveal which part was wrong
+        if (
+            not user
+            or not user.password_hash
+            or not user.is_active
+            or not verify_password(data.password, user.password_hash)
+        ):
+            raise UnauthorizedError("Invalid email or password")
+        return await self.issue_tokens(user.id)
+
+    # state: signed token carrying the user id, also stored in a cookie and checked on callback
+    def facebook_dialog_url(self, state: str) -> str:
         settings = get_settings()
-        requested_permissions = ','.join([
-            'email',
-            'public_profile',
-            'pages_show_list',
-            'pages_manage_metadata',
-            'pages_messaging',
-        ])
-
+        requested_permissions = "pages_show_list,pages_manage_metadata,pages_messaging"
         params = {
-            'client_id': settings.META_APP_ID,
-            'redirect_uri': settings.META_REDIRECT_URI,
-            'state': state,
-            'response_type': 'code',
-            'scope': requested_permissions,
+            "client_id": settings.META_APP_ID,
+            "redirect_uri": settings.META_REDIRECT_URI,
+            "state": state,
+            "response_type": "code",
+            "scope": requested_permissions,
         }
+        return "https://www.facebook.com/v25.0/dialog/oauth?" + urlencode(params)
 
-        redirect_url = (
-            'https://www.facebook.com/v25.0/dialog/oauth?'
-            + urlencode(params)
-        )
-        return redirect_url
-    
-
-    async def handle_facebook_callback(self, code: str) -> str:
+    # links the pages the user granted to their (already logged-in) account; no tokens issued
+    async def connect_facebook_pages(self, code: str, user_id: uuid.UUID) -> None:
         verified_code = await self.facebook_client.verify_code(code)
-        access_token = verified_code.access_token
-        user = await self.facebook_client.get_me(access_token)
-        new_user = UserCreate(email=user.email, name=user.name, facebook_id=user.id)
+        me = await self.facebook_client.get_me(verified_code.access_token)
 
-        # upsert user
-        result = await self.user_repo.upsert_user(new_user)
-        _, refresh_token = await self.issue_tokens(result.id)
-
-        # subscribe to webhook
-        for page in user.accounts.data:
-            # call fb client to subscribe and upsert to page table
+        for page in me.accounts.data if me.accounts else []:
             # TODO: move subscribe to webhook to a background task
             await self.facebook_client.subscribe_to_page(
                 page_id=page.id, page_access_token=page.access_token
             )
-            # upsert page to db
             await self.pages_repo.upsert_page(
                 PageCreate(
                     name=page.name,
                     facebook_id=page.id,
                     access_token=page.access_token,
-                    user_id=result.id,
+                    user_id=user_id,
                 )
             )
-
-        return refresh_token
 
     async def issue_tokens(self, user_id: uuid.UUID) -> tuple[str, str]:
         access_token = create_access_token(user_id)
