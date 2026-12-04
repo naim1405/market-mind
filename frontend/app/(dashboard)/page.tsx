@@ -7,6 +7,7 @@ import { Suspense, useEffect, useState } from "react"
 import { ConnectResult } from "@/components/connect-result"
 import { FullPageSpinner } from "@/components/full-page-spinner"
 import { ListError } from "@/components/list-states"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -93,9 +94,12 @@ function FirstRun() {
     <main className="flex min-h-svh flex-col">
       <header className="flex items-center justify-between px-6 py-3">
         <span className="font-medium">Market Mind</span>
-        <Button variant="ghost" size="sm" onClick={logout}>
-          Log out
-        </Button>
+        <div className="flex items-center gap-1">
+          <ThemeToggle />
+          <Button variant="ghost" size="sm" onClick={logout}>
+            Log out
+          </Button>
+        </div>
       </header>
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-4 p-4">
         <ConnectResult />

@@ -7,6 +7,7 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { ConnectResult } from "@/components/connect-result"
 import { FullPageSpinner } from "@/components/full-page-spinner"
 import { ListError } from "@/components/list-states"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { Separator } from "@/components/ui/separator"
 import {
   SidebarInset,
@@ -64,6 +65,9 @@ export default function PageShell({ children }: { children: React.ReactNode }) {
           <span className="truncate text-sm text-muted-foreground">
             {current.name}
           </span>
+          <div className="ml-auto">
+            <ThemeToggle />
+          </div>
         </header>
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 md:p-6">
           <Suspense>
