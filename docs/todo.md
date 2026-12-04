@@ -55,7 +55,7 @@ Items are in suggested build order. `[x]` = done.
 - [ ] Per-page delivery charges + delivery times (replace hardcoded `DELIVERY_CHARGES`)
 - [ ] Optional free-delivery threshold
 - [ ] Test-chat endpoint: run the agent in dry-run mode (no Messenger send, no real orders)
-- [ ] Product image upload + storage
+- [x] Product image upload + storage (signed direct upload to Cloudinary)
 - [ ] Product CSV import
 
 ### Frontend

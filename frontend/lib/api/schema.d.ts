@@ -176,6 +176,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pages/{page_id}/products/image-upload-signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Image Upload Signature */
+        post: operations["image_upload_signature_api_v1_pages__page_id__products_image_upload_signature_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pages/{page_id}/products/{product_id}": {
         parameters: {
             query?: never;
@@ -337,6 +354,19 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ImageUploadSignature */
+        ImageUploadSignature: {
+            /** Cloud Name */
+            cloud_name: string;
+            /** Api Key */
+            api_key: string;
+            /** Folder */
+            folder: string;
+            /** Timestamp */
+            timestamp: number;
+            /** Signature */
+            signature: string;
         };
         /** KnowledgeEntryCreate */
         KnowledgeEntryCreate: {
@@ -1061,6 +1091,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductAdminResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    image_upload_signature_api_v1_pages__page_id__products_image_upload_signature_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageUploadSignature"];
                 };
             };
             /** @description Validation Error */
