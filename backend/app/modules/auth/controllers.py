@@ -16,7 +16,7 @@ from app.modules.auth.schemas import (
     RegisterRequest,
     Token,
 )
-from app.modules.users.dependencies import CurrentUserDep
+from app.modules.users.dependencies import ShopOwnerDep
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -61,7 +61,7 @@ async def login(data: LoginRequest, response: Response, service: AuthServiceDep)
 # the dashboard fetches this with its bearer token, then sends the browser to the url
 @router.get("/facebook", response_model=FacebookConnectUrl)
 async def connect_facebook(
-    user: CurrentUserDep, response: Response, service: AuthServiceDep
+    user: ShopOwnerDep, response: Response, service: AuthServiceDep
 ):
     state = create_state_token(user.id)
     response.set_cookie(
