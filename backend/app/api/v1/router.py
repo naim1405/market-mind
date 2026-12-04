@@ -8,6 +8,7 @@ from app.modules.orders.controllers import router as orders_router
 from app.modules.pages.controllers import page_router
 from app.modules.pages.controllers import router as pages_router
 from app.modules.products.controllers import router as products_router
+from app.modules.test_chat.controllers import router as test_chat_router
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -19,3 +20,4 @@ api_router.include_router(orders_router)
 api_router.include_router(knowledge_router)
 api_router.include_router(page_router)
 api_router.include_router(delivery_router)
+api_router.include_router(test_chat_router)
