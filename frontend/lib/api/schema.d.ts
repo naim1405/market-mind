@@ -422,6 +422,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pages/{page_id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Overview */
+        get: operations["get_overview_api_v1_pages__page_id__overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -636,6 +653,20 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** LowStockProduct */
+        LowStockProduct: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Sku */
+            sku: string;
+            /** Stock Qty */
+            stock_qty: number;
+        };
         /**
          * MessageRole
          * @enum {string}
@@ -753,6 +784,30 @@ export interface components {
             courier_name?: string | null;
             /** Tracking Id */
             tracking_id?: string | null;
+        };
+        /** OverviewResponse */
+        OverviewResponse: {
+            /**
+             * Today Start
+             * Format: date-time
+             */
+            today_start: string;
+            /** Orders Today */
+            orders_today: number;
+            /** Sales Today */
+            sales_today: string;
+            /** Chats Answered */
+            chats_answered: number;
+            /** Unbooked Count */
+            unbooked_count: number;
+            /** Unbooked Oldest At */
+            unbooked_oldest_at: string | null;
+            /** Low Stock Threshold */
+            low_stock_threshold: number;
+            /** Low Stock Count */
+            low_stock_count: number;
+            /** Low Stock */
+            low_stock: components["schemas"]["LowStockProduct"][];
         };
         /** PageResponse */
         PageResponse: {
@@ -2093,6 +2148,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestChatResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_overview_api_v1_pages__page_id__overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewResponse"];
                 };
             };
             /** @description Validation Error */

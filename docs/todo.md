@@ -72,11 +72,11 @@ Items are in suggested build order. `[x]` = done.
 ## 3. Daily overview
 
 ### Backend
-- [ ] Stats endpoint: today's orders, sales, chats answered, handoffs
-- [ ] "Needs you" feed: open handoffs, unbooked confirmed orders, low stock
+- [x] `GET /pages/{id}/overview`: today's orders, sales and chats answered, plus unbooked orders and low stock ("today" in Asia/Dhaka)
+- [ ] Handoffs in the overview: count today and open handoffs in "needs you" (after section 7)
 
 ### Frontend
-- [ ] Overview: "Needs you" first, numbers second (each links to its list), latest orders
+- [x] Overview: "Needs you" first, numbers second (each links to its list), latest orders
 
 ---
 
