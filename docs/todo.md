@@ -27,7 +27,7 @@ Items are in suggested build order. `[x]` = done.
 - [x] Next.js + shadcn app, typed API client (openapi-fetch), token refresh
 - [x] Login, register, protected dashboard layout
 - [x] App shell: sidebar, page switcher, last-used page, placeholder screens for each section
-- [ ] Assistant on/off indicator in the sidebar (needs the `assistant_enabled` flag from section 2)
+- [x] Assistant on/off indicator in the sidebar
 - [x] Shared empty, loading and error states for lists (`components/list-states.tsx`)
 
 ---
