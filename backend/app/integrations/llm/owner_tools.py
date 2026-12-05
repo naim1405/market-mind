@@ -23,6 +23,7 @@ from app.modules.orders.services import OrderService
 from app.modules.pages.models import Pages
 from app.modules.products.schemas import ProductAdminResponse, ProductUpdate
 from app.modules.products.services import ProductService
+from app.modules.shipping.services import ShippingService
 
 
 @dataclass
@@ -33,6 +34,7 @@ class OwnerToolContext:
     order_service: OrderService
     customer_repo: CustomerRepository
     message_repo: MessageRepository
+    shipping_service: ShippingService
 
 
 Ctx = Annotated[OwnerToolContext, InjectedToolArg]
@@ -152,7 +154,9 @@ async def update_order_status(
 ) -> dict:
     """Move an order to a new status. Allowed: confirmed -> booked or cancelled,
     booked -> in_transit or cancelled, in_transit -> delivered or returned.
-    Booking needs a tracking_id. Cancelling or returning puts the items back in stock.
+    Booking here needs a tracking_id and is for parcels booked outside Market Mind;
+    to book with the shop's courier use book_with_courier instead.
+    Cancelling or returning puts the items back in stock.
     """
     changes = {
         "status": status,
@@ -190,7 +194,35 @@ async def update_product(
     )
 
 
-# NOTE: no delete or bulk tools on purpose, an agent misreading a request can't undo those
+@tool
+async def book_with_courier(
+    ctx: Ctx,
+    order_ids: Annotated[list[uuid.UUID], Field(min_length=1, max_length=20)],
+    rider_note: str | None = Field(default=None, max_length=300),
+) -> dict:
+    """Book confirmed orders with the shop's courier; each gets a tracking id.
+    Each order succeeds or fails on its own (e.g. the courier refuses an incomplete
+    address); report the failures and their reasons to the owner.
+    rider_note goes to the rider for every parcel. Only book orders the owner asked for."""
+    results = await ctx.shipping_service.book_orders(ctx.page.id, order_ids, rider_note)
+    return {
+        "courier": ctx.shipping_service.courier.name,
+        "booked": sum(r.ok for r in results),
+        "results": [r.model_dump(mode="json", exclude_none=True) for r in results],
+    }
+
+
+@tool
+async def check_courier_status(ctx: Ctx) -> dict:
+    """Ask the courier for the latest status of every booked and in-transit parcel
+    and update the orders. Use before answering "where are my parcels?" or "what got
+    delivered?"; then list_orders shows the fresh statuses."""
+    return await ctx.shipping_service.sync_statuses(ctx.page.id)
+
+
+# NOTE: no delete or bulk-status tools on purpose, an agent misreading a request can't
+# undo those. book_with_courier is the one batch tool: it only takes confirmed orders,
+# and a booked order can still be cancelled
 OWNER_TOOLS = [
     owner_search_products,
     list_low_stock_products,
@@ -200,4 +232,6 @@ OWNER_TOOLS = [
     get_customer_conversation,
     update_order_status,
     update_product,
+    book_with_courier,
+    check_courier_status,
 ]

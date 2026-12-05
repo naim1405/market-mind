@@ -1,5 +1,6 @@
 import pytest
 
+from app.integrations.courier.mock import MockCourier
 from app.integrations.llm.agent import llm_with_tools
 from app.integrations.llm.owner_tools import OWNER_TOOLS, OwnerToolContext
 from app.modules.customers.repositories import CustomerRepository
@@ -11,6 +12,7 @@ from app.modules.orders.schemas import OrderCreate, OrderItemCreate
 from app.modules.orders.services import OrderService
 from app.modules.products.repositories import ProductRepository
 from app.modules.products.services import ProductService
+from app.modules.shipping.services import ShippingService
 
 pytestmark = pytest.mark.anyio
 
@@ -21,15 +23,18 @@ OWNER = {t.name: t for t in OWNER_TOOLS}
 def ctx(db_session, page):
     product_repo = ProductRepository(db_session)
     customer_repo = CustomerRepository(db_session)
+    order_repo = OrderRepository(db_session)
+    order_service = OrderService(
+        order_repo, product_repo, customer_repo, DeliveryRepository(db_session)
+    )
     return OwnerToolContext(
         session=db_session,
         page=page,
         product_service=ProductService(product_repo),
-        order_service=OrderService(
-            OrderRepository(db_session), product_repo, customer_repo, DeliveryRepository(db_session)
-        ),
+        order_service=order_service,
         customer_repo=customer_repo,
         message_repo=MessageRepository(db_session),
+        shipping_service=ShippingService(order_service, order_repo, MockCourier()),
     )
 
 
@@ -111,3 +116,47 @@ async def test_conversation_scoped_to_page(ctx, customer):
     import uuid
     with pytest.raises(NotFoundError):
         await run(ctx, "get_customer_conversation", customer_id=str(uuid.uuid4()))
+
+
+async def test_book_with_courier_reports_each_order(ctx, order, product):
+    # the fixture order's address is one word; the mock courier refuses it
+    good = await ctx.order_service.create_order(
+        ctx.page.id,
+        OrderCreate(
+            customer_psid="psid-2",
+            customer_name="Karim",
+            customer_phone="01812345678",
+            customer_address="House 4, Road 2, Dhanmondi",
+            delivery_zone="inside_dhaka",
+            items=[OrderItemCreate(product_id=product.id, quantity=1)],
+        ),
+    )
+    result = await run(
+        ctx, "book_with_courier", order_ids=[str(order.id), str(good.id)], rider_note="Call first"
+    )
+    assert result["courier"] == "Mock courier"
+    assert result["booked"] == 1
+    refused, booked = result["results"]
+    assert not refused["ok"] and "Address" in refused["error"]
+    assert booked["ok"] and booked["tracking_id"].startswith("MOCK-")
+    assert (await run(ctx, "get_order", order_id=str(good.id)))["status"] == "booked"
+
+
+async def test_check_courier_status_syncs_booked_parcels(ctx, product):
+    order = await ctx.order_service.create_order(
+        ctx.page.id,
+        OrderCreate(
+            customer_psid="psid-2",
+            customer_name="Karim",
+            customer_phone="01812345678",
+            customer_address="House 4, Road 2, Dhanmondi",
+            delivery_zone="inside_dhaka",
+            items=[OrderItemCreate(product_id=product.id, quantity=1)],
+        ),
+    )
+    await run(ctx, "book_with_courier", order_ids=[str(order.id)])
+    result = await run(ctx, "check_courier_status")
+    assert result["checked"] == 1
+    # the mock may stall or move it on; either way it stays a valid courier status
+    status = (await run(ctx, "get_order", order_id=str(order.id)))["status"]
+    assert status in {"booked", "in_transit"}
