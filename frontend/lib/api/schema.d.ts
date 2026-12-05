@@ -439,6 +439,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pages/{page_id}/orders/book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book Orders */
+        post: operations["book_orders_api_v1_pages__page_id__orders_book_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/orders/sync-courier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync Courier */
+        post: operations["sync_courier_api_v1_pages__page_id__orders_sync_courier_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -481,6 +515,38 @@ export interface components {
         Body_import_products_api_v1_pages__page_id__products_import_post: {
             /** File */
             file: string;
+        };
+        /** BookRequest */
+        BookRequest: {
+            /** Order Ids */
+            order_ids: string[];
+            /** Note */
+            note?: string | null;
+        };
+        /** BookResponse */
+        BookResponse: {
+            /** Courier Name */
+            courier_name: string;
+            /** Booked */
+            booked: number;
+            /** Results */
+            results: components["schemas"]["BookResult"][];
+        };
+        /** BookResult */
+        BookResult: {
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Ok */
+            ok: boolean;
+            /** Tracking Id */
+            tracking_id?: string | null;
+            /** Charge */
+            charge?: string | null;
+            /** Error */
+            error?: string | null;
         };
         /** BulkStatusResponse */
         BulkStatusResponse: {
@@ -969,6 +1035,13 @@ export interface components {
             ready: boolean;
             /** Assistant Enabled */
             assistant_enabled: boolean;
+        };
+        /** SyncResponse */
+        SyncResponse: {
+            /** Checked */
+            checked: number;
+            /** Updated */
+            updated: number;
         };
         /** TestChatMessage */
         TestChatMessage: {
@@ -2179,6 +2252,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OverviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    book_orders_api_v1_pages__page_id__orders_book_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_courier_api_v1_pages__page_id__orders_sync_courier_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncResponse"];
                 };
             };
             /** @description Validation Error */

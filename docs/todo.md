@@ -152,16 +152,19 @@ Items are in suggested build order. `[x]` = done.
 ## F2. One-click courier booking
 
 ### Backend
-- [ ] Courier adapter interface + Steadfast, Pathao, RedX implementations
-- [ ] Per-page courier credentials (stored encrypted)
-- [ ] Parcels table: courier, tracking id, COD amount, status
-- [ ] Bulk booking endpoint with per-order success / failure
-- [ ] Status sync (courier webhooks or polling task) → order status
-- [ ] Agent tracking tool uses live courier status
+- [x] Courier client interface (`app/integrations/courier/client.py`) + a mock courier; swap in `dependencies.get_courier_client()`
+- [ ] Real couriers: Steadfast, Pathao, RedX clients next to `mock.py`
+- [ ] Per-page courier choice and credentials (stored encrypted), with the first real courier
+- [x] No parcels table: tracking id, courier and COD (`total_amount`) live on the order
+- [x] Bulk booking endpoint with per-order success / failure (`POST /pages/{id}/orders/book`)
+- [x] Status sync on request (`POST /pages/{id}/orders/sync-courier`) → order status, walks through a skipped "in transit"
+- [ ] Scheduled sync (taskiq) or courier webhooks
+- [ ] Agent tracking tool uses live courier status (owner's AI side: call the shipping service's sync first)
 
 ### Frontend
-- [ ] Booking side panel over the orders list: courier choice, COD total, rider note, per-order results
-- [ ] Courier connections in Settings
+- [x] Booking side panel over the orders list: COD total, rider note, per-order results; failed stay selected
+- [x] "Check courier status" on the On the way tab; order detail books through the courier
+- [ ] Courier choice and connections in Settings
 
 ## F3. Learn from handoffs
 
