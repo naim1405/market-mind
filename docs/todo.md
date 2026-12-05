@@ -10,6 +10,25 @@ Items are in suggested build order. `[x]` = done.
 
 ---
 
+## ★ Do first: graded requirements (Final Project (Project Track).md)
+
+Open items that score marks, highest value first. Done ones are listed so nothing is assumed.
+
+- [ ] **B9 MCP (8)**: MCP server with 2+ tools, 1 resource, 1 prompt, over HTTP `/mcp` and stdio, using the real services (was in Later: seller ops tools, pending-dispatch resource, daily briefing prompt)
+- [ ] **B11 Docker (5)**: backend `Dockerfile`; compose starts backend + Postgres/pgvector + embedder (+ Redis/worker); `docker compose up` works on a fresh clone (was in Later; compose today runs only the embedder)
+- [ ] **B10 Auth (7)**: `GET /auth/me` (today `GET /auth/` is a placeholder)
+- [ ] **B8 RAG (8)**: a standalone ingest script (chunk + embed + store from files); today ingest runs via the API worker and the seed
+- [ ] **B10 roles**: a way to create the first platform admin (from section 0)
+- [x] B1 setup, B2 structure, B3 database + seed, B4 CRUD + filters, B5 errors
+- [x] B6 chat (`test-chat` takes previous messages), B7 tools, B8 pgvector + hybrid search + "says so when nothing found"
+- [x] B10 register / login / refresh, hashing, expiry, roles from the DB, same error for wrong email or password
+- [x] C2 UI frontend
+- [x] F2 courier booking: strengthens E (sellable) and the live demo
+
+Everything below that isn't listed here is product work: nice for E (sellable), not required.
+
+---
+
 ## 0. Foundations
 
 ### Backend
@@ -238,7 +257,17 @@ Items are in suggested build order. `[x]` = done.
 ---
 
 ## Later
-- [ ] MCP server (seller ops tools, pending-dispatch resource, daily briefing prompt)
 - [ ] Two open tabs can log each other out (refresh-token rotation race)
 - [ ] Rate limit login
-- [ ] Docker Compose for backend, Postgres, Redis, embeddings, frontend
+- [ ] Frontend in Docker Compose
+
+---
+
+## Requirements not covered by any item yet (decide later)
+
+- **Deploy (Section 2)**: backend on Render; the live link must open Swagger at `/docs`. Needs a hosted Postgres with pgvector and an embedding service reachable from Render.
+- **D README (4)**: what it does + who for, setup (clone, `.env`, Docker, migrations, seed, ingest), example requests for login, CRUD and chat, and the three links (repo, Drive video, live Swagger). `backend/README.md` is empty; root `Readme.md` has the overview only.
+- **E Business model**: how it makes money (e.g. monthly subscription per page), stated in the README or video. Also "why pay" vs Messenger + notebook/Excel.
+- **E Ready to show**: real-looking demo data end to end (check the seed has no "test1"-style rows).
+- **C1 Video (11–15)**: 5–10 min, own voice; overview, the 5 data flows on real code, live demo (login, CRUD, chat with a tool, RAG answer, MCP), walkthrough of own code.
+- **B10 "domain writes are admin only"**: writes need `shop_owner` + page ownership here. Explain in the README/video that the shop owner is the admin of their shop's data, or the marker may read it as missing.
