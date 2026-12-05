@@ -79,6 +79,14 @@ class OrderRepository:
         result = await self.db_session.execute(stmt)
         return [tuple(row) for row in result.all()]
 
+    # confirmed orders still waiting for a courier: how many, and since when
+    async def unbooked(self, page_id: uuid.UUID) -> tuple[int, datetime | None]:
+        stmt = select(func.count(), func.min(Order.created_at)).where(
+            Order.page_id == page_id, Order.status == OrderStatus.CONFIRMED
+        )
+        count, oldest = (await self.db_session.execute(stmt)).one()
+        return count, oldest
+
     async def update_order(self, order: Order, data: dict) -> Order:
         for field, value in data.items():
             setattr(order, field, value)
