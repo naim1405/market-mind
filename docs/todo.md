@@ -18,7 +18,7 @@ Open items that score marks, highest value first. Done ones are listed so nothin
 - [ ] **B11 Docker (5)**: backend `Dockerfile`; compose starts backend + Postgres/pgvector + embedder (+ Redis/worker); `docker compose up` works on a fresh clone (was in Later; compose today runs only the embedder)
 - [ ] **B10 Auth (7)**: `GET /auth/me` (today `GET /auth/` is a placeholder)
 - [ ] **B8 RAG (8)**: a standalone ingest script (chunk + embed + store from files); today ingest runs via the API worker and the seed
-- [ ] **B10 roles**: a way to create the first platform admin (from section 0)
+- [x] **B10 roles**: first platform admin via `ADMIN_EMAIL` (registered user promoted at startup)
 - [x] B1 setup, B2 structure, B3 database + seed, B4 CRUD + filters, B5 errors
 - [x] B6 chat (`test-chat` takes previous messages), B7 tools, B8 pgvector + hybrid search + "says so when nothing found"
 - [x] B10 register / login / refresh, hashing, expiry, roles from the DB, same error for wrong email or password
@@ -39,7 +39,7 @@ Everything below that isn't listed here is product work: nice for E (sellable), 
 - [x] Alembic migrations: `users.password_hash`, drop `knowledge_entries.always_include`
 - [x] `users.role` column: `platform_admin` | `shop_owner` (customers stay in `customers`)
 - [x] Role checks: dashboard endpoints need `shop_owner` + page ownership; `PlatformAdminDep` ready for admin endpoints
-- [ ] A way to create the first platform admin (CLI command or set `users.role` by hand)
+- [x] First platform admin: register normally, set `ADMIN_EMAIL`, restart; promoted in the app lifespan
 - [x] Mock `kiq` in the test `client` fixture so tests don't need Redis
 
 ### Frontend
