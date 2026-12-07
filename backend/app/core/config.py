@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     REDIS_URL: str
     TASK_RESULT_TTL: int = 86400
 
+    # Platform admin: regular user prompoted to admin during startup
+    ADMIN_EMAIL: str | None = None
+
     @property
     def DATABASE_URL(self) -> URL:
         return URL.create(
