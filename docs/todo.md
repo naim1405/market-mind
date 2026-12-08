@@ -19,7 +19,7 @@ Open items that score marks, highest value first. Done ones are listed so nothin
   - [x] MCP tokens: `mcp_tokens` table, `/pages/{id}/mcp-tokens` create / list / revoke, `McpTokenService.verify()` (opaque `mm_…` keys, hash stored, `MCP_TOKEN_DAYS`)
   - [ ] Token verifier on the MCP server; `owner_context` uses the verified page
   - [ ] Resource, prompt, stdio transport
-  - [ ] Frontend: MCP page to create, copy once and revoke tokens
+  - [x] Frontend: Settings → "Connect an AI app (MCP)": create, copy once, list, revoke tokens
 - [ ] **B11 Docker (5)**: backend `Dockerfile`; compose starts backend + Postgres/pgvector + embedder (+ Redis/worker); `docker compose up` works on a fresh clone (was in Later; compose today runs only the embedder)
 - [ ] **B10 Auth (7)**: `GET /auth/me` (today `GET /auth/` is a placeholder)
 - [ ] **B8 RAG (8)**: a standalone ingest script (chunk + embed + store from files); today ingest runs via the API worker and the seed
