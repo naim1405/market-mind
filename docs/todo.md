@@ -17,8 +17,9 @@ Open items that score marks, highest value first. Done ones are listed so nothin
 - [ ] **B9 MCP (8)**: MCP server with 2+ tools, 1 resource, 1 prompt, over HTTP `/mcp` and stdio, using the real services (was in Later: seller ops tools, pending-dispatch resource, daily briefing prompt)
   - [x] Owner tools over `/mcp` (`app/mcp/`), each call on its own committed session
   - [x] MCP tokens: `mcp_tokens` table, `/pages/{id}/mcp-tokens` create / list / revoke, `McpTokenService.verify()` (opaque `mm_…` keys, hash stored, `MCP_TOKEN_DAYS`)
-  - [ ] Token verifier on the MCP server; `owner_context` uses the verified page
-  - [ ] Resource, prompt, stdio transport
+  - [x] Token verifier on the MCP server; `owner_context` uses the verified page
+  - [x] stdio transport (`python -m app.mcp`, `MARKET_MIND_TOKEN`)
+  - [ ] 1 resource + 1 prompt
   - [x] Frontend: Settings → "Connect an AI app (MCP)": create, copy once, list, revoke tokens
 - [x] **B11 Docker (5)**: backend `Dockerfile` (runs migrations, honours `PORT`); `docker compose up --build` starts api + worker + Postgres/pgvector + Redis + embedder from `backend/.env`
 - [ ] **B10 Auth (7)**: `GET /auth/me` (today `GET /auth/` is a placeholder)
