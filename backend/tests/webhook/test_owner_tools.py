@@ -3,7 +3,14 @@ from contextlib import asynccontextmanager
 
 import pytest
 from mcp.server.mcpserver.exceptions import ResourceError, ToolError
-from mcp.types import CallToolResult, TextContent
+from mcp.shared.exceptions import MCPError
+from mcp.types import (
+    CallToolResult,
+    EmbeddedResource,
+    GetPromptResult,
+    TextContent,
+    TextResourceContents,
+)
 
 import app.mcp.dependencies as deps
 from app.integrations.llm.agent import llm_with_tools
@@ -167,7 +174,9 @@ async def test_check_courier_status_syncs_booked_parcels(ctx, product):
 
 
 async def read(uri):
-    [content] = await mcp.read_resource(uri)
+    result = await mcp.read_resource(uri)
+    assert isinstance(result, list)
+    [content] = result
     return json.loads(content.content)
 
 
@@ -191,3 +200,35 @@ async def test_order_resource_reports_bad_ids(ctx):
         await read("orders://00000000-0000-0000-0000-000000000000")
     with pytest.raises(ResourceError, match="valid order id"):
         await read("orders://nope")
+
+
+async def prompt(name, **args):
+    result = await mcp.get_prompt(name, args)
+    assert isinstance(result, GetPromptResult)
+    attached, ask = result.messages[0].content, result.messages[1].content
+    assert isinstance(attached, EmbeddedResource) and isinstance(ask, TextContent)
+    assert isinstance(attached.resource, TextResourceContents)
+    return json.loads(attached.resource.text), ask.text
+
+
+async def test_owner_prompts_registered():
+    assert {p.name for p in await mcp.list_prompts()} == {"daily_briefing", "restock_plan"}
+
+
+async def test_daily_briefing_attaches_low_stock(ctx, product):
+    low, ask = await prompt("daily_briefing", last_days="3")
+    assert [p["sku"] for p in low] == ["PJ-01"]
+    assert "get_sales_summary(last_days=3)" in ask
+
+
+async def test_restock_plan_uses_the_threshold(ctx, product):
+    low, ask = await prompt("restock_plan", threshold="4", last_days="14")
+    assert low == []  # 5 in stock, above 4
+    assert "list_orders(last_days=14" in ask
+
+
+async def test_prompt_rejects_bad_numbers(ctx):
+    with pytest.raises(MCPError, match="last_days must be a whole number"):
+        await prompt("daily_briefing", last_days="soon")
+    with pytest.raises(MCPError, match="threshold"):
+        await prompt("restock_plan", threshold="-1")

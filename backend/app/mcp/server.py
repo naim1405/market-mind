@@ -3,6 +3,7 @@ from mcp.server.auth.settings import AuthSettings
 
 from app.core.config import get_settings
 from app.mcp.auth import McpTokenVerifier
+from app.mcp.prompts import OWNER_PROMPTS
 from app.mcp.resources import OWNER_RESOURCES
 from app.mcp.tools import OWNER_TOOLS
 
@@ -23,5 +24,8 @@ for fn in OWNER_TOOLS:
 
 for uri, fn in OWNER_RESOURCES.items():
     mcp.resource(uri, mime_type="application/json")(fn)
+
+for fn in OWNER_PROMPTS:
+    mcp.prompt()(fn)
 
 mcp_app = mcp.streamable_http_app(streamable_http_path="/")
