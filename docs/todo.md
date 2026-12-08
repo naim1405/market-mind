@@ -22,7 +22,7 @@ Open items that score marks, highest value first. Done ones are listed so nothin
   - [ ] 1 resource + 1 prompt
   - [x] Frontend: Settings → "Connect an AI app (MCP)": create, copy once, list, revoke tokens
 - [x] **B11 Docker (5)**: backend `Dockerfile` (runs migrations, honours `PORT`); `docker compose up --build` starts api + worker + Postgres/pgvector + Redis + embedder from `backend/.env`
-- [ ] **B10 Auth (7)**: `GET /auth/me` (today `GET /auth/` is a placeholder)
+- [x] **B10 Auth (7)**: `GET /auth/me` returns the logged-in user with role (placeholder `GET /auth/` removed)
 - [ ] **B8 RAG (8)**: a standalone ingest script (chunk + embed + store from files); today ingest runs via the API worker and the seed
 - [x] **B10 roles**: first platform admin via `ADMIN_EMAIL` (registered user promoted at startup)
 - [x] B1 setup, B2 structure, B3 database + seed, B4 CRUD + filters, B5 errors

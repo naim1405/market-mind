@@ -4,15 +4,15 @@
  */
 
 export interface paths {
-    "/api/v1/auth/": {
+    "/api/v1/auth/me": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Auth Root */
-        get: operations["auth_root_api_v1_auth__get"];
+        /** Me */
+        get: operations["me_api_v1_auth_me_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1168,6 +1168,31 @@ export interface components {
              */
             token_type: string;
         };
+        /** UserResponse */
+        UserResponse: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Name */
+            name?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            role: components["schemas"]["UserRole"];
+            /** Facebook Id */
+            facebook_id?: string | null;
+        };
+        /**
+         * UserRole
+         * @enum {string}
+         */
+        UserRole: "platform_admin" | "shop_owner";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1234,7 +1259,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    auth_root_api_v1_auth__get: {
+    me_api_v1_auth_me_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1249,7 +1274,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UserResponse"];
                 };
             };
         };
