@@ -2,7 +2,7 @@ import json
 from contextlib import asynccontextmanager
 
 import pytest
-from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ResourceError, ToolError
 from mcp.types import CallToolResult, TextContent
 
 import app.mcp.dependencies as deps
@@ -164,3 +164,30 @@ async def test_check_courier_status_syncs_booked_parcels(ctx, product):
     # the mock may stall or move it on; either way it stays a valid courier status
     status = (await run(ctx, "get_order", order_id=str(order.id)))["status"]
     assert status in {"booked", "in_transit"}
+
+
+async def read(uri):
+    [content] = await mcp.read_resource(uri)
+    return json.loads(content.content)
+
+
+async def test_owner_resources_registered():
+    assert {str(r.uri) for r in await mcp.list_resources()} == {
+        "products://low-stock",
+        "reports://sales-summary",
+    }
+    assert [t.uri_template for t in await mcp.list_resource_templates()] == ["orders://{order_id}"]
+
+
+async def test_resources_read_the_owners_data(ctx, order, product):
+    # the order took 2 of 5, leaving 3
+    assert [p["sku"] for p in await read("products://low-stock")] == ["PJ-01"]
+    assert (await read("reports://sales-summary"))["order_value"] == str(order.total_amount)
+    assert (await read(f"orders://{order.id}"))["customer_phone"] == "01712345678"
+
+
+async def test_order_resource_reports_bad_ids(ctx):
+    with pytest.raises(ResourceError, match="Order not found"):
+        await read("orders://00000000-0000-0000-0000-000000000000")
+    with pytest.raises(ResourceError, match="valid order id"):
+        await read("orders://nope")
