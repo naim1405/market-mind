@@ -35,7 +35,7 @@ async def ctx(db_session, page, monkeypatch):
         yield db_session
 
     monkeypatch.setattr(deps, "SessionLocal", test_session)
-    monkeypatch.setattr(deps, "Pages", lambda: page)  # until auth picks the page
+    monkeypatch.setattr(deps, "stdio_page_id", page.id)  # stands in for a verified token
     async with deps.owner_context() as ctx:
         yield ctx
 
