@@ -1,4 +1,51 @@
+# docker compose up --build   (reads .env; the hosts below point at the compose services)
+x-backend: &backend
+  build: .
+  env_file: .env
+  environment:
+    DB_HOST: db
+    DB_PORT: "5432"
+    REDIS_URL: redis://redis:6379
+    EMBEDDINGS_URL: http://embedder
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_started
+  restart: unless-stopped
+
 services:
+  api:
+    <<: *backend
+    ports:
+      - "8000:8000"
+
+  worker:
+    <<: *backend
+    command: taskiq worker app.workers.broker:broker app.workers.tasks
+
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-market_mind_ai}
+    configs:
+      # the migrations use the vector type but don't create the extension
+      - source: enable-vector
+        target: /docker-entrypoint-initdb.d/vector.sql
+    volumes:
+      - market-mind-db:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
   embedder:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.9.4
     container_name: market-mind-embedder
@@ -9,6 +56,10 @@ services:
     volumes:
       - market-mind-hf-cache:/data
 
+configs:
+  enable-vector:
+    content: CREATE EXTENSION IF NOT EXISTS vector;
 
 volumes:
+  market-mind-db:
   market-mind-hf-cache:
