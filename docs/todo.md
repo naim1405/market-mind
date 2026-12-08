@@ -15,6 +15,11 @@ Items are in suggested build order. `[x]` = done.
 Open items that score marks, highest value first. Done ones are listed so nothing is assumed.
 
 - [ ] **B9 MCP (8)**: MCP server with 2+ tools, 1 resource, 1 prompt, over HTTP `/mcp` and stdio, using the real services (was in Later: seller ops tools, pending-dispatch resource, daily briefing prompt)
+  - [x] Owner tools over `/mcp` (`app/mcp/`), each call on its own committed session
+  - [x] MCP tokens: `mcp_tokens` table, `/pages/{id}/mcp-tokens` create / list / revoke, `McpTokenService.verify()` (opaque `mm_…` keys, hash stored, `MCP_TOKEN_DAYS`)
+  - [ ] Token verifier on the MCP server; `owner_context` uses the verified page
+  - [ ] Resource, prompt, stdio transport
+  - [ ] Frontend: MCP page to create, copy once and revoke tokens
 - [ ] **B11 Docker (5)**: backend `Dockerfile`; compose starts backend + Postgres/pgvector + embedder (+ Redis/worker); `docker compose up` works on a fresh clone (was in Later; compose today runs only the embedder)
 - [ ] **B10 Auth (7)**: `GET /auth/me` (today `GET /auth/` is a placeholder)
 - [ ] **B8 RAG (8)**: a standalone ingest script (chunk + embed + store from files); today ingest runs via the API worker and the seed
