@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_MINUTES: int = 30
     REFRESH_TOKEN_DAYS: int = 7
+    MCP_TOKEN_DAYS: int = 90
 
     # llm
     AI_PROVIDER:str="google_genai"
