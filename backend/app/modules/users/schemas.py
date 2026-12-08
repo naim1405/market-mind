@@ -2,6 +2,8 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, EmailStr
 
+from app.modules.users.models import UserRole
+
 
 class UserBase(BaseModel):
     email: EmailStr
@@ -22,6 +24,7 @@ class UserUpdate(BaseModel):
 class UserResponse(UserBase):
     id: uuid.UUID
     is_active: bool
+    role: UserRole
     facebook_id: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
