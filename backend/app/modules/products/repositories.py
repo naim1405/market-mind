@@ -52,6 +52,19 @@ class ProductRepository:
         result = await self.db_session.execute(stmt)
         return list(result.scalars().all())
 
+    async def low_stock(
+        self, page_id: uuid.UUID, max_stock: int, limit: int
+    ) -> tuple[int, list[Product]]:
+        where = (Product.page_id == page_id, Product.stock_qty <= max_stock)
+        count = await self.db_session.scalar(select(func.count()).where(*where))
+        stmt = (
+            select(Product)
+            .where(*where)
+            .order_by(Product.stock_qty, Product.name)
+            .limit(limit)
+        )
+        return count or 0, list((await self.db_session.scalars(stmt)).all())
+
     async def update_product(self, product: Product, data: dict) -> Product:
         for field, value in data.items():
             setattr(product, field, value)

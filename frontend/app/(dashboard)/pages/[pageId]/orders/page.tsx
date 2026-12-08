@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useState } from "react"
 
 import { ListEmpty, ListError, ListLoading } from "@/components/list-states"
+import { BookWithCourier } from "@/components/orders/book-with-courier"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -108,6 +109,7 @@ function Orders() {
         pageId={page.id}
         statuses={query ? undefined : tab.statuses}
         query={query || undefined}
+        canSync={!query && tab.id === "on-the-way"}
         emptyTitle={query ? "No orders match" : `Nothing in "${tab.label}"`}
         emptyHint={
           !query && tab.id === "to-book"
@@ -124,12 +126,14 @@ function OrderList({
   pageId,
   statuses,
   query,
+  canSync,
   emptyTitle,
   emptyHint,
 }: {
   pageId: string
   statuses?: OrderStatus[]
   query?: string
+  canSync?: boolean
   emptyTitle: string
   emptyHint?: string
 }) {
@@ -145,6 +149,30 @@ function OrderList({
     result?: BulkResult
     error?: string
   }>({})
+  const [sync, setSync] = useState<{
+    pending?: boolean
+    message?: string
+    error?: string
+  }>({})
+
+  async function syncCourier() {
+    setSync({ pending: true })
+    const { data, error } = await api.POST(
+      "/api/v1/pages/{page_id}/orders/sync-courier",
+      { params: { path: { page_id: pageId } } }
+    )
+    if (!data)
+      return setSync({
+        error: errorMessage(error) ?? "Couldn't reach the courier",
+      })
+    setSync({
+      message:
+        data.updated === 0
+          ? `Checked ${data.checked} parcels. No changes yet.`
+          : `Checked ${data.checked} parcels. ${data.updated} moved on.`,
+    })
+    setAttempt((n) => n + 1)
+  }
 
   const fetchPage = (offset: number) =>
     api.GET("/api/v1/pages/{page_id}/orders/", {
@@ -179,7 +207,8 @@ function OrderList({
   }
 
   const chosen = (orders ?? []).filter((o) => selected.has(o.id))
-  // moves at least one selected order can make; booking needs a tracking id, so it's one at a time
+  const toBook = chosen.filter((o) => o.status === "confirmed")
+  // moves at least one selected order can make; booking goes through the courier panel
   const actions = [
     ...new Map(
       chosen
@@ -243,6 +272,25 @@ function OrderList({
 
   return (
     <div className="flex flex-col gap-3">
+      {canSync && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={syncCourier}
+            disabled={sync.pending}
+          >
+            {sync.pending && <Spinner data-icon="inline-start" />}
+            Check courier status
+          </Button>
+          {sync.message && (
+            <span className="text-sm text-muted-foreground" role="status">
+              {sync.message}
+            </span>
+          )}
+        </div>
+      )}
+      {sync.error && <ListError message={sync.error} />}
       {bulk.result && (
         <div className="rounded-md bg-muted p-3 text-sm" role="status">
           <p>
@@ -274,10 +322,25 @@ function OrderList({
           {chosen.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
               <span className="px-1 font-medium">{chosen.length} selected</span>
-              {actions.length === 0 ? (
+              {toBook.length > 0 && (
+                <BookWithCourier
+                  pageId={pageId}
+                  orders={toBook}
+                  size="sm"
+                  onBooked={(data) => {
+                    // keep the ones that failed selected so the owner can fix and retry them
+                    setSelected(
+                      new Set(
+                        data.results.filter((r) => !r.ok).map((r) => r.order_id)
+                      )
+                    )
+                    setAttempt((n) => n + 1)
+                  }}
+                />
+              )}
+              {actions.length === 0 && toBook.length === 0 ? (
                 <span className="text-muted-foreground">
-                  Nothing to do in bulk. Book orders one at a time with their
-                  tracking id.
+                  Nothing to do in bulk for these orders.
                 </span>
               ) : (
                 actions.map((a) => (

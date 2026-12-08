@@ -8,7 +8,8 @@ import {
   UploadIcon,
 } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useSearchParams } from "next/navigation"
+import { Suspense, useEffect, useState } from "react"
 
 import { ListEmpty, ListError, ListLoading } from "@/components/list-states"
 import { BackToSetup } from "@/components/setup/back-to-setup"
@@ -47,9 +48,21 @@ const FILTERS = [
 type FilterId = (typeof FILTERS)[number]["id"]
 
 export default function ProductsPage() {
+  return (
+    <Suspense fallback={<ListLoading />}>
+      <Products />
+    </Suspense>
+  )
+}
+
+function Products() {
   const { page } = useCurrentPage()
   const base = `/pages/${page.id}/products`
-  const [filter, setFilter] = useState<FilterId>("all")
+  // ?filter=low|out lets the overview link straight to a filtered list
+  const params = useSearchParams()
+  const [filter, setFilter] = useState<FilterId>(
+    FILTERS.find((f) => f.id === params.get("filter"))?.id ?? "all"
+  )
   const [draft, setDraft] = useState("")
   const [keyword, setKeyword] = useState("")
 

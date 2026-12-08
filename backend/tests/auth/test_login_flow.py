@@ -233,3 +233,16 @@ async def test_subscribe_page_task_skips_a_deleted_page(db_session):
     fb = AsyncMock()
     await subscribe_page_task(uuid.uuid4(), session=db_session, facebook_client=fb)
     fb.subscribe_to_page.assert_not_awaited()
+
+
+async def test_me_returns_the_logged_in_user(client, page):
+    response = await client.get(f"{AUTH}/me")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == str(page.user_id)
+    assert body["email"] == "owner@example.com" and body["role"] == "shop_owner"
+    assert "password_hash" not in body
+
+
+async def test_me_needs_a_token(anon_client):
+    assert (await anon_client.get(f"{AUTH}/me")).status_code == 401

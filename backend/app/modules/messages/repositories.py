@@ -1,9 +1,10 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.customers.models import Customer
 from app.modules.messages.models import Message, MessageRole
 
 
@@ -39,3 +40,15 @@ class MessageRepository:
         stmt = stmt.order_by(Message.created_at.desc()).limit(limit)
         result = await self.db_session.execute(stmt)
         return list(reversed(result.scalars().all()))
+
+    async def count_customers_answered(self, page_id: uuid.UUID, since: datetime) -> int:
+        stmt = (
+            select(func.count(func.distinct(Message.customer_id)))
+            .join(Customer, Customer.id == Message.customer_id)
+            .where(
+                Customer.page_id == page_id,
+                Message.role == MessageRole.MODEL,
+                Message.created_at >= since,
+            )
+        )
+        return await self.db_session.scalar(stmt) or 0

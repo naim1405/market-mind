@@ -11,6 +11,7 @@ import { useParams } from "next/navigation"
 import { useState } from "react"
 
 import { ListError, ListLoading } from "@/components/list-states"
+import { BookWithCourier } from "@/components/orders/book-with-courier"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -20,8 +21,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { api, errorMessage } from "@/lib/api/client"
 import { taka } from "@/lib/money"
@@ -84,9 +83,6 @@ function OrderDetail({
 }) {
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState<OrderStatus | null>(null)
-  const [booking, setBooking] = useState(false)
-  const [courier, setCourier] = useState(order.courier_name ?? "")
-  const [tracking, setTracking] = useState(order.tracking_id ?? "")
   const [copied, setCopied] = useState(false)
   const subtotal = order.items.reduce(
     (sum, i) => sum + Number(i.unit_price) * i.quantity,
@@ -94,10 +90,7 @@ function OrderDetail({
   )
   const ended = order.status === "returned" || order.status === "cancelled"
 
-  async function move(
-    to: OrderStatus,
-    extra: { courier_name?: string; tracking_id?: string } = {}
-  ) {
+  async function move(to: OrderStatus) {
     if (
       to === "cancelled" &&
       !confirm("Cancel this order? Its items go back into stock.")
@@ -109,7 +102,7 @@ function OrderDetail({
       "/api/v1/pages/{page_id}/orders/{order_id}",
       {
         params: { path: { page_id: pageId, order_id: order.id } },
-        body: { status: to, ...extra },
+        body: { status: to },
       }
     )
     setPending(null)
@@ -151,13 +144,12 @@ function OrderDetail({
         <div className="flex flex-wrap gap-2">
           {NEXT[order.status].map((n) =>
             n.to === "booked" ? (
-              <Button
+              <BookWithCourier
                 key={n.to}
-                onClick={() => setBooking(true)}
-                disabled={!!pending || booking}
-              >
-                {n.label}
-              </Button>
+                pageId={pageId}
+                orders={[order]}
+                onBooked={onChange}
+              />
             ) : (
               <Button
                 key={n.to}
@@ -197,69 +189,6 @@ function OrderDetail({
             )
           })}
         </ol>
-      )}
-
-      {booking && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Booked with a courier</CardTitle>
-            <CardDescription>
-              Book the parcel in your courier&apos;s app, then paste the
-              tracking id.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                move("booked", {
-                  courier_name: courier || undefined,
-                  tracking_id: tracking,
-                })
-              }}
-            >
-              <FieldGroup>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field>
-                    <FieldLabel htmlFor="courier">Courier</FieldLabel>
-                    <Input
-                      id="courier"
-                      value={courier}
-                      onChange={(e) => setCourier(e.target.value)}
-                      placeholder="Steadfast"
-                      maxLength={100}
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="tracking">Tracking id</FieldLabel>
-                    <Input
-                      id="tracking"
-                      value={tracking}
-                      onChange={(e) => setTracking(e.target.value)}
-                      maxLength={100}
-                      required
-                    />
-                  </Field>
-                </div>
-                <div className="flex justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setBooking(false)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={pending === "booked"}>
-                    {pending === "booked" && (
-                      <Spinner data-icon="inline-start" />
-                    )}
-                    Save
-                  </Button>
-                </div>
-              </FieldGroup>
-            </form>
-          </CardContent>
-        </Card>
       )}
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">

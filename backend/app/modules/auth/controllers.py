@@ -17,7 +17,8 @@ from app.modules.auth.schemas import (
     RegisterRequest,
     Token,
 )
-from app.modules.users.dependencies import ShopOwnerDep
+from app.modules.users.dependencies import CurrentUserDep, ShopOwnerDep
+from app.modules.users.schemas import UserResponse
 from app.workers.tasks.facebook import subscribe_page_task
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -41,9 +42,9 @@ def set_refresh_cookie(response: Response, token: str) -> None:
     )
 
 
-@router.get("/")
-async def auth_root(service: AuthServiceDep):
-    return service.hello_auth()
+@router.get("/me", response_model=UserResponse)
+async def me(user: CurrentUserDep):
+    return user
 
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)

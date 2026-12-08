@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_MINUTES: int = 30
     REFRESH_TOKEN_DAYS: int = 7
+    MCP_TOKEN_DAYS: int = 90
 
     # llm
     AI_PROVIDER:str="google_genai"
@@ -59,12 +60,18 @@ class Settings(BaseSettings):
     REDIS_URL: str
     TASK_RESULT_TTL: int = 86400
 
+    # Platform admin: regular user prompoted to admin during startup
+    ADMIN_EMAIL: str | None = None
+
+    # Api url for Oauth
+    API_URL: str = "http://localhost:8000"
+
     @property
     def DATABASE_URL(self) -> URL:
         return URL.create(
             drivername="postgresql+asyncpg",
             username=self.DB_USER,
-            password=self.DB_PASSWORD,
+            password=self.DB_PASSWORD.get_secret_value(),
             host=self.DB_HOST,
             port=self.DB_PORT,
             database=self.DB_NAME,

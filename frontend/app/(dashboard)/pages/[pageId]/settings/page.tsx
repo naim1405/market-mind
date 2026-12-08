@@ -83,6 +83,23 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      <Card size="sm">
+        <CardContent>
+          <Link
+            href={`/pages/${page.id}/settings/mcp`}
+            className="flex items-center justify-between gap-4"
+          >
+            <span className="flex flex-col">
+              <span className="font-medium">Connect an AI app (MCP)</span>
+              <span className="text-sm text-muted-foreground">
+                Run the shop from Claude or another MCP app with a token.
+              </span>
+            </span>
+            <ChevronRightIcon className="size-4 text-muted-foreground" />
+          </Link>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>Facebook pages</CardTitle>

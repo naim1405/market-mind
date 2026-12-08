@@ -10,6 +10,32 @@ Items are in suggested build order. `[x]` = done.
 
 ---
 
+## ★ Do first: graded requirements (Final Project (Project Track).md)
+
+Open items that score marks, highest value first. Done ones are listed so nothing is assumed.
+
+- [x] **B9 MCP (8)**: MCP server with 2+ tools, 1 resource, 1 prompt, over HTTP `/mcp` and stdio, using the real services (was in Later: seller ops tools, pending-dispatch resource, daily briefing prompt)
+  - [x] Owner tools over `/mcp` (`app/mcp/`), each call on its own committed session
+  - [x] MCP tokens: `mcp_tokens` table, `/pages/{id}/mcp-tokens` create / list / revoke, `McpTokenService.verify()` (opaque `mm_…` keys, hash stored, `MCP_TOKEN_DAYS`)
+  - [x] Token verifier on the MCP server; `owner_context` uses the verified page
+  - [x] stdio transport (`python -m app.mcp`, `MARKET_MIND_TOKEN`)
+  - [x] Resources (`app/mcp/resources.py`): `products://low-stock`, `reports://sales-summary`, `orders://{order_id}`
+  - [x] Prompts (`app/mcp/prompts.py`): `daily_briefing`, `restock_plan` (attach low stock, then direct tool calls)
+  - [x] Frontend: Settings → "Connect an AI app (MCP)": create, copy once, list, revoke tokens
+- [x] **B11 Docker (5)**: backend `Dockerfile` (runs migrations, honours `PORT`); `docker compose up --build` starts api + worker + Postgres/pgvector + Redis + embedder from `backend/.env`
+- [x] **B10 Auth (7)**: `GET /auth/me` returns the logged-in user with role (placeholder `GET /auth/` removed)
+- [ ] **B8 RAG (8)**: a standalone ingest script (chunk + embed + store from files); today ingest runs via the API worker and the seed
+- [x] **B10 roles**: first platform admin via `ADMIN_EMAIL` (registered user promoted at startup)
+- [x] B1 setup, B2 structure, B3 database + seed, B4 CRUD + filters, B5 errors
+- [x] B6 chat (`test-chat` takes previous messages), B7 tools, B8 pgvector + hybrid search + "says so when nothing found"
+- [x] B10 register / login / refresh, hashing, expiry, roles from the DB, same error for wrong email or password
+- [x] C2 UI frontend
+- [x] F2 courier booking: strengthens E (sellable) and the live demo
+
+Everything below that isn't listed here is product work: nice for E (sellable), not required.
+
+---
+
 ## 0. Foundations
 
 ### Backend
@@ -20,14 +46,14 @@ Items are in suggested build order. `[x]` = done.
 - [x] Alembic migrations: `users.password_hash`, drop `knowledge_entries.always_include`
 - [x] `users.role` column: `platform_admin` | `shop_owner` (customers stay in `customers`)
 - [x] Role checks: dashboard endpoints need `shop_owner` + page ownership; `PlatformAdminDep` ready for admin endpoints
-- [ ] A way to create the first platform admin (CLI command or set `users.role` by hand)
+- [x] First platform admin: register normally, set `ADMIN_EMAIL`, restart; promoted in the app lifespan
 - [x] Mock `kiq` in the test `client` fixture so tests don't need Redis
 
 ### Frontend
 - [x] Next.js + shadcn app, typed API client (openapi-fetch), token refresh
 - [x] Login, register, protected dashboard layout
 - [x] App shell: sidebar, page switcher, last-used page, placeholder screens for each section
-- [ ] Assistant on/off indicator in the sidebar (needs the `assistant_enabled` flag from section 2)
+- [x] Assistant on/off indicator in the sidebar
 - [x] Shared empty, loading and error states for lists (`components/list-states.tsx`)
 
 ---
@@ -72,11 +98,11 @@ Items are in suggested build order. `[x]` = done.
 ## 3. Daily overview
 
 ### Backend
-- [ ] Stats endpoint: today's orders, sales, chats answered, handoffs
-- [ ] "Needs you" feed: open handoffs, unbooked confirmed orders, low stock
+- [x] `GET /pages/{id}/overview`: today's orders, sales and chats answered, plus unbooked orders and low stock ("today" in Asia/Dhaka)
+- [ ] Handoffs in the overview: count today and open handoffs in "needs you" (after section 7)
 
 ### Frontend
-- [ ] Overview: "Needs you" first, numbers second (each links to its list), latest orders
+- [x] Overview: "Needs you" first, numbers second (each links to its list), latest orders
 
 ---
 
@@ -152,16 +178,19 @@ Items are in suggested build order. `[x]` = done.
 ## F2. One-click courier booking
 
 ### Backend
-- [ ] Courier adapter interface + Steadfast, Pathao, RedX implementations
-- [ ] Per-page courier credentials (stored encrypted)
-- [ ] Parcels table: courier, tracking id, COD amount, status
-- [ ] Bulk booking endpoint with per-order success / failure
-- [ ] Status sync (courier webhooks or polling task) → order status
-- [ ] Agent tracking tool uses live courier status
+- [x] Courier client interface (`app/integrations/courier/client.py`) + a mock courier; swap in `dependencies.get_courier_client()`
+- [ ] Real couriers: Steadfast, Pathao, RedX clients next to `mock.py`
+- [ ] Per-page courier choice and credentials (stored encrypted), with the first real courier
+- [x] No parcels table: tracking id, courier and COD (`total_amount`) live on the order
+- [x] Bulk booking endpoint with per-order success / failure (`POST /pages/{id}/orders/book`)
+- [x] Status sync on request (`POST /pages/{id}/orders/sync-courier`) → order status, walks through a skipped "in transit"
+- [ ] Scheduled sync (taskiq) or courier webhooks
+- [ ] Agent tracking tool uses live courier status (owner's AI side: call the shipping service's sync first)
 
 ### Frontend
-- [ ] Booking side panel over the orders list: courier choice, COD total, rider note, per-order results
-- [ ] Courier connections in Settings
+- [x] Booking side panel over the orders list: COD total, rider note, per-order results; failed stay selected
+- [x] "Check courier status" on the On the way tab; order detail books through the courier
+- [ ] Courier choice and connections in Settings
 
 ## F3. Learn from handoffs
 
@@ -235,7 +264,17 @@ Items are in suggested build order. `[x]` = done.
 ---
 
 ## Later
-- [ ] MCP server (seller ops tools, pending-dispatch resource, daily briefing prompt)
 - [ ] Two open tabs can log each other out (refresh-token rotation race)
 - [ ] Rate limit login
-- [ ] Docker Compose for backend, Postgres, Redis, embeddings, frontend
+- [ ] Frontend in Docker Compose
+
+---
+
+## Requirements not covered by any item yet (decide later)
+
+- **Deploy (Section 2)**: backend on Render; the live link must open Swagger at `/docs`. Needs a hosted Postgres with pgvector and an embedding service reachable from Render.
+- **D README (4)**: what it does + who for, setup (clone, `.env`, Docker, migrations, seed, ingest), example requests for login, CRUD and chat, and the three links (repo, Drive video, live Swagger). `backend/README.md` is empty; root `Readme.md` has the overview only.
+- **E Business model**: how it makes money (e.g. monthly subscription per page), stated in the README or video. Also "why pay" vs Messenger + notebook/Excel.
+- **E Ready to show**: real-looking demo data end to end (check the seed has no "test1"-style rows).
+- **C1 Video (11–15)**: 5–10 min, own voice; overview, the 5 data flows on real code, live demo (login, CRUD, chat with a tool, RAG answer, MCP), walkthrough of own code.
+- **B10 "domain writes are admin only"**: writes need `shop_owner` + page ownership here. Explain in the README/video that the shop owner is the admin of their shop's data, or the marker may read it as missing.

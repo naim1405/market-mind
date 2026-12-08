@@ -4,15 +4,15 @@
  */
 
 export interface paths {
-    "/api/v1/auth/": {
+    "/api/v1/auth/me": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Auth Root */
-        get: operations["auth_root_api_v1_auth__get"];
+        /** Me */
+        get: operations["me_api_v1_auth_me_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -422,6 +422,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pages/{page_id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Overview */
+        get: operations["get_overview_api_v1_pages__page_id__overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/orders/book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book Orders */
+        post: operations["book_orders_api_v1_pages__page_id__orders_book_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/orders/sync-courier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync Courier */
+        post: operations["sync_courier_api_v1_pages__page_id__orders_sync_courier_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/mcp-tokens/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Mcp Tokens */
+        get: operations["list_mcp_tokens_api_v1_pages__page_id__mcp_tokens__get"];
+        put?: never;
+        /** Create Mcp Token */
+        post: operations["create_mcp_token_api_v1_pages__page_id__mcp_tokens__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/mcp-tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Mcp Token */
+        delete: operations["revoke_mcp_token_api_v1_pages__page_id__mcp_tokens__token_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -464,6 +550,38 @@ export interface components {
         Body_import_products_api_v1_pages__page_id__products_import_post: {
             /** File */
             file: string;
+        };
+        /** BookRequest */
+        BookRequest: {
+            /** Order Ids */
+            order_ids: string[];
+            /** Note */
+            note?: string | null;
+        };
+        /** BookResponse */
+        BookResponse: {
+            /** Courier Name */
+            courier_name: string;
+            /** Booked */
+            booked: number;
+            /** Results */
+            results: components["schemas"]["BookResult"][];
+        };
+        /** BookResult */
+        BookResult: {
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Ok */
+            ok: boolean;
+            /** Tracking Id */
+            tracking_id?: string | null;
+            /** Charge */
+            charge?: string | null;
+            /** Error */
+            error?: string | null;
         };
         /** BulkStatusResponse */
         BulkStatusResponse: {
@@ -636,6 +754,71 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** LowStockProduct */
+        LowStockProduct: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Sku */
+            sku: string;
+            /** Stock Qty */
+            stock_qty: number;
+        };
+        /** McpTokenCreate */
+        McpTokenCreate: {
+            /** Name */
+            name: string;
+        };
+        /** McpTokenCreated */
+        McpTokenCreated: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Token */
+            token: string;
+        };
+        /** McpTokenResponse */
+        McpTokenResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
+        };
         /**
          * MessageRole
          * @enum {string}
@@ -753,6 +936,30 @@ export interface components {
             courier_name?: string | null;
             /** Tracking Id */
             tracking_id?: string | null;
+        };
+        /** OverviewResponse */
+        OverviewResponse: {
+            /**
+             * Today Start
+             * Format: date-time
+             */
+            today_start: string;
+            /** Orders Today */
+            orders_today: number;
+            /** Sales Today */
+            sales_today: string;
+            /** Chats Answered */
+            chats_answered: number;
+            /** Unbooked Count */
+            unbooked_count: number;
+            /** Unbooked Oldest At */
+            unbooked_oldest_at: string | null;
+            /** Low Stock Threshold */
+            low_stock_threshold: number;
+            /** Low Stock Count */
+            low_stock_count: number;
+            /** Low Stock */
+            low_stock: components["schemas"]["LowStockProduct"][];
         };
         /** PageResponse */
         PageResponse: {
@@ -915,6 +1122,13 @@ export interface components {
             /** Assistant Enabled */
             assistant_enabled: boolean;
         };
+        /** SyncResponse */
+        SyncResponse: {
+            /** Checked */
+            checked: number;
+            /** Updated */
+            updated: number;
+        };
         /** TestChatMessage */
         TestChatMessage: {
             role: components["schemas"]["MessageRole"];
@@ -954,6 +1168,31 @@ export interface components {
              */
             token_type: string;
         };
+        /** UserResponse */
+        UserResponse: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Name */
+            name?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            role: components["schemas"]["UserRole"];
+            /** Facebook Id */
+            facebook_id?: string | null;
+        };
+        /**
+         * UserRole
+         * @enum {string}
+         */
+        UserRole: "platform_admin" | "shop_owner";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1020,7 +1259,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    auth_root_api_v1_auth__get: {
+    me_api_v1_auth_me_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1035,7 +1274,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UserResponse"];
                 };
             };
         };
@@ -2094,6 +2333,199 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TestChatResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_overview_api_v1_pages__page_id__overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    book_orders_api_v1_pages__page_id__orders_book_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_courier_api_v1_pages__page_id__orders_sync_courier_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_mcp_tokens_api_v1_pages__page_id__mcp_tokens__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpTokenResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_mcp_token_api_v1_pages__page_id__mcp_tokens__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpTokenCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpTokenCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_mcp_token_api_v1_pages__page_id__mcp_tokens__token_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token_id: string;
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

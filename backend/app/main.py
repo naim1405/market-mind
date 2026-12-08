@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
@@ -8,26 +9,40 @@ from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions.handlers import register_exception_handlers
 from app.core.http import http_client
-from app.db.session import SessionDep
+from app.db.session import SessionDep, SessionLocal
+from app.mcp.server import mcp, mcp_app
+from app.modules.users.repositories import UserRepository
 from app.workers.broker import broker
 
 settings = get_settings()
+logger = logging.getLogger("uvicorn.error")
 
 worker_process = None
+
+# no admin sign-up endpoint: the admin registers normally, then ADMIN_EMAIL promotes them on deploy
+async def promote_admin(email: str) -> None:
+    async with SessionLocal() as session:
+        promoted = await UserRepository(session).promote_to_admin(email)
+        await session.commit()
+    if not promoted:
+        logger.warning("ADMIN_EMAIL %s isn't registered yet; register, then restart", email)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # startup code
-    if not broker.is_worker_process:
-        await broker.startup()
-    try:
-        yield
-    # shutdown code
-    finally:
-        if not broker.is_worker_process:
-            await broker.shutdown()
-    await http_client.aclose()
+    async with mcp.session_manager.run():
+        try:
+            if not broker.is_worker_process:
+                await broker.startup()
+            if settings.ADMIN_EMAIL:
+                await promote_admin(settings.ADMIN_EMAIL)
+            yield
+        # shutdown code
+        finally:
+            if not broker.is_worker_process:
+                await broker.shutdown()
+            await http_client.aclose()
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
 # credentials: the dashboard must send the refresh cookie to /auth/refresh
@@ -53,3 +68,5 @@ async def health_check_db(session: SessionDep) -> dict:
     ext = await session.execute(text("SELECT extversion FROM pg_extension WHERE extname = 'vector'"))
     has_vector = ext.scalar_one_or_none() is not None
     return {"status": "ok", "db_version": version, "vector_extension":has_vector} 
+
+app.mount("/mcp", mcp_app)

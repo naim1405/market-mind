@@ -1,0 +1,9 @@
+.venv
+.env
+.git
+tests
+notes
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.ropeproject

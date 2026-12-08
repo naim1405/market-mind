@@ -1,9 +1,9 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.users.models import User
+from app.modules.users.models import User, UserRole
 
 
 class UserRepository:
@@ -25,3 +25,13 @@ class UserRepository:
 
     async def get_user_by_id(self, user_id: uuid.UUID) -> User | None:
         return await self.db_session.get(User, user_id)
+
+    async def promote_to_admin(self, email: str) -> bool:
+        """Make the user with this email a platform admin; False if no such user."""
+        user_id = await self.db_session.scalar(
+            update(User)
+            .where(User.email == email.lower())
+            .values(role=UserRole.PLATFORM_ADMIN)
+            .returning(User.id)
+        )
+        return user_id is not None
