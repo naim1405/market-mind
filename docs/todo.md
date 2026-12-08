@@ -14,13 +14,13 @@ Items are in suggested build order. `[x]` = done.
 
 Open items that score marks, highest value first. Done ones are listed so nothing is assumed.
 
-- [ ] **B9 MCP (8)**: MCP server with 2+ tools, 1 resource, 1 prompt, over HTTP `/mcp` and stdio, using the real services (was in Later: seller ops tools, pending-dispatch resource, daily briefing prompt)
+- [x] **B9 MCP (8)**: MCP server with 2+ tools, 1 resource, 1 prompt, over HTTP `/mcp` and stdio, using the real services (was in Later: seller ops tools, pending-dispatch resource, daily briefing prompt)
   - [x] Owner tools over `/mcp` (`app/mcp/`), each call on its own committed session
   - [x] MCP tokens: `mcp_tokens` table, `/pages/{id}/mcp-tokens` create / list / revoke, `McpTokenService.verify()` (opaque `mm_…` keys, hash stored, `MCP_TOKEN_DAYS`)
   - [x] Token verifier on the MCP server; `owner_context` uses the verified page
   - [x] stdio transport (`python -m app.mcp`, `MARKET_MIND_TOKEN`)
   - [x] Resources (`app/mcp/resources.py`): `products://low-stock`, `reports://sales-summary`, `orders://{order_id}`
-  - [ ] 1 prompt
+  - [x] Prompts (`app/mcp/prompts.py`): `daily_briefing`, `restock_plan` (attach low stock, then direct tool calls)
   - [x] Frontend: Settings → "Connect an AI app (MCP)": create, copy once, list, revoke tokens
 - [x] **B11 Docker (5)**: backend `Dockerfile` (runs migrations, honours `PORT`); `docker compose up --build` starts api + worker + Postgres/pgvector + Redis + embedder from `backend/.env`
 - [x] **B10 Auth (7)**: `GET /auth/me` returns the logged-in user with role (placeholder `GET /auth/` removed)
