@@ -19,7 +19,8 @@ Open items that score marks, highest value first. Done ones are listed so nothin
   - [x] MCP tokens: `mcp_tokens` table, `/pages/{id}/mcp-tokens` create / list / revoke, `McpTokenService.verify()` (opaque `mm_…` keys, hash stored, `MCP_TOKEN_DAYS`)
   - [x] Token verifier on the MCP server; `owner_context` uses the verified page
   - [x] stdio transport (`python -m app.mcp`, `MARKET_MIND_TOKEN`)
-  - [ ] 1 resource + 1 prompt
+  - [x] Resources (`app/mcp/resources.py`): `products://low-stock`, `reports://sales-summary`, `orders://{order_id}`
+  - [ ] 1 prompt
   - [x] Frontend: Settings → "Connect an AI app (MCP)": create, copy once, list, revoke tokens
 - [x] **B11 Docker (5)**: backend `Dockerfile` (runs migrations, honours `PORT`); `docker compose up --build` starts api + worker + Postgres/pgvector + Redis + embedder from `backend/.env`
 - [x] **B10 Auth (7)**: `GET /auth/me` returns the logged-in user with role (placeholder `GET /auth/` removed)
