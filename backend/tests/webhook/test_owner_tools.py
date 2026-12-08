@@ -1,45 +1,54 @@
-import pytest
+import json
+from contextlib import asynccontextmanager
 
-from app.integrations.courier.mock import MockCourier
+import pytest
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import CallToolResult, TextContent
+
+import app.mcp.dependencies as deps
 from app.integrations.llm.agent import llm_with_tools
-from app.integrations.llm.owner_tools import OWNER_TOOLS, OwnerToolContext
-from app.modules.customers.repositories import CustomerRepository
-from app.modules.delivery.repositories import DeliveryRepository
+from app.mcp.server import mcp
 from app.modules.messages.models import MessageRole
-from app.modules.messages.repositories import MessageRepository
-from app.modules.orders.repositories import OrderRepository
 from app.modules.orders.schemas import OrderCreate, OrderItemCreate
-from app.modules.orders.services import OrderService
-from app.modules.products.repositories import ProductRepository
-from app.modules.products.services import ProductService
-from app.modules.shipping.services import ShippingService
 
 pytestmark = pytest.mark.anyio
 
-OWNER = {t.name: t for t in OWNER_TOOLS}
+OWNER_TOOL_NAMES = {
+    "owner_search_products",
+    "list_low_stock_products",
+    "list_orders",
+    "get_order",
+    "get_sales_summary",
+    "get_customer_conversation",
+    "update_order_status",
+    "update_product",
+    "book_with_courier",
+    "check_courier_status",
+}
 
 
 @pytest.fixture
-def ctx(db_session, page):
-    product_repo = ProductRepository(db_session)
-    customer_repo = CustomerRepository(db_session)
-    order_repo = OrderRepository(db_session)
-    order_service = OrderService(
-        order_repo, product_repo, customer_repo, DeliveryRepository(db_session)
-    )
-    return OwnerToolContext(
-        session=db_session,
-        page=page,
-        product_service=ProductService(product_repo),
-        order_service=order_service,
-        customer_repo=customer_repo,
-        message_repo=MessageRepository(db_session),
-        shipping_service=ShippingService(order_service, order_repo, MockCourier()),
-    )
+async def ctx(db_session, page, monkeypatch):
+    # the real owner_context, on the test session and test page
+    @asynccontextmanager
+    async def test_session():
+        yield db_session
+
+    monkeypatch.setattr(deps, "SessionLocal", test_session)
+    monkeypatch.setattr(deps, "Pages", lambda: page)  # until auth picks the page
+    async with deps.owner_context() as ctx:
+        yield ctx
 
 
 async def run(ctx, name, **args):
-    return await OWNER[name].ainvoke({**args, "ctx": ctx})
+    result = await mcp.call_tool(name, args)
+    assert isinstance(result, CallToolResult)
+    # list returns come back structured as {"result": [...]}; plain dicts as JSON text
+    if result.structured_content:
+        return result.structured_content["result"]
+    [text] = result.content
+    assert isinstance(text, TextContent)
+    return json.loads(text.text)
 
 
 @pytest.fixture
@@ -57,14 +66,13 @@ async def order(ctx, product):
     )
 
 
+async def test_owner_tools_registered_on_mcp():
+    assert {t.name for t in await mcp.list_tools()} == OWNER_TOOL_NAMES
+
+
 def test_owner_tools_not_given_to_customer_agent():
     bound = {t["function"]["name"] for t in llm_with_tools.kwargs["tools"]}
-    assert not {t.name for t in OWNER_TOOLS} & bound
-
-
-def test_ctx_hidden_from_model():
-    for t in OWNER_TOOLS:
-        assert "ctx" not in t.tool_call_schema.model_json_schema().get("properties", {})
+    assert not OWNER_TOOL_NAMES & bound
 
 
 async def test_owner_sees_margins(ctx, product):
@@ -83,8 +91,8 @@ async def test_list_orders_and_sales_summary(ctx, order):
 
     summary = await run(ctx, "get_sales_summary", last_days=1)
     assert summary["orders"] == 1
-    assert summary["order_value"] == order.total_amount  # 2 x 1500 + 60
-    assert summary["delivered_value"] == 0
+    assert summary["order_value"] == str(order.total_amount)  # 2 x 1500 + 60
+    assert summary["delivered_value"] == "0.00"
 
 
 async def test_cancel_restores_stock_and_counts_out_of_value(ctx, order, product):
@@ -92,13 +100,11 @@ async def test_cancel_restores_stock_and_counts_out_of_value(ctx, order, product
     result = await run(ctx, "update_order_status", order_id=str(order.id), status="cancelled")
     assert result["status"] == "cancelled"
     assert product.stock_qty == 5
-    assert (await run(ctx, "get_sales_summary"))["order_value"] == 0
+    assert (await run(ctx, "get_sales_summary"))["order_value"] == "0.00"
 
 
 async def test_booking_without_tracking_id_fails(ctx, order):
-    from app.core.exceptions.errors import BadRequestError
-
-    with pytest.raises(BadRequestError):
+    with pytest.raises(ToolError, match="tracking"):
         await run(ctx, "update_order_status", order_id=str(order.id), status="booked")
 
 
@@ -112,10 +118,8 @@ async def test_conversation_scoped_to_page(ctx, customer):
     convo = await run(ctx, "get_customer_conversation", customer_id=str(customer.id))
     assert [m["content"] for m in convo["messages"]] == ["price?"]
 
-    from app.core.exceptions.errors import NotFoundError
-    import uuid
-    with pytest.raises(NotFoundError):
-        await run(ctx, "get_customer_conversation", customer_id=str(uuid.uuid4()))
+    with pytest.raises(ToolError, match="Customer not found"):
+        await run(ctx, "get_customer_conversation", customer_id="00000000-0000-0000-0000-000000000000")
 
 
 async def test_book_with_courier_reports_each_order(ctx, order, product):

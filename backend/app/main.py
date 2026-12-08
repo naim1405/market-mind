@@ -10,7 +10,7 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions.handlers import register_exception_handlers
 from app.core.http import http_client
 from app.db.session import SessionDep, SessionLocal
-from app.mcp.server import mcp
+from app.mcp.server import mcp, mcp_app
 from app.modules.users.repositories import UserRepository
 from app.workers.broker import broker
 
@@ -18,8 +18,6 @@ settings = get_settings()
 logger = logging.getLogger("uvicorn.error")
 
 worker_process = None
-
-mcp_app = mcp.streamable_http_app()
 
 # no admin sign-up endpoint: the admin registers normally, then ADMIN_EMAIL promotes them on deploy
 async def promote_admin(email: str) -> None:
@@ -71,4 +69,4 @@ async def health_check_db(session: SessionDep) -> dict:
     has_vector = ext.scalar_one_or_none() is not None
     return {"status": "ok", "db_version": version, "vector_extension":has_vector} 
 
-app.mount("/", mcp_app)
+app.mount("/mcp", mcp_app)
