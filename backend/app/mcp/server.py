@@ -1,9 +1,19 @@
 from mcp.server import MCPServer
+from mcp.server.auth.settings import AuthSettings
 
+from app.core.config import get_settings
+from app.mcp.auth import McpTokenVerifier
 from app.mcp.tools import OWNER_TOOLS
 
+settings = get_settings()
 mcp = MCPServer(
     "Market Mind",
+    token_verifier=McpTokenVerifier(),
+    auth=AuthSettings(
+        issuer_url=settings.API_URL,
+        resource_server_url=f"{settings.API_URL}/mcp",
+        validate_token_resource=False,
+    ),
 )
 
 

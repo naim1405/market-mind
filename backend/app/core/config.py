@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     # Platform admin: regular user prompoted to admin during startup
     ADMIN_EMAIL: str | None = None
 
+    # Api url for Oauth
+    API_URL: str = "http://localhost:8000"
+
     @property
     def DATABASE_URL(self) -> URL:
         return URL.create(

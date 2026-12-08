@@ -1,7 +1,9 @@
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
+from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver.exceptions import ToolError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,11 +32,21 @@ class OwnerToolContext:
     shipping_service: ShippingService
 
 
+stdio_page_id: uuid.UUID | None = None  # set in __main__.py, used in tools.py
+
+
 @asynccontextmanager
 async def owner_context() -> AsyncIterator[OwnerToolContext]:
     async with SessionLocal() as session:
-        # TODO: implement auth to get the page
-        page = Pages()  # Example page, replace with actual logic
+
+        access = get_access_token()
+        if access and access.claims:
+            page_id = uuid.UUID(access.claims["page_id"])
+        elif stdio_page_id:
+            page_id = stdio_page_id
+        else:
+            raise ToolError("Not authenticated")
+        page = await session.get(Pages, page_id)
 
         product_repo = ProductRepository(session)
         product_service = ProductService(product_repo)
