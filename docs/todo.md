@@ -20,7 +20,7 @@ Open items that score marks, highest value first. Done ones are listed so nothin
   - [ ] Token verifier on the MCP server; `owner_context` uses the verified page
   - [ ] Resource, prompt, stdio transport
   - [x] Frontend: Settings → "Connect an AI app (MCP)": create, copy once, list, revoke tokens
-- [ ] **B11 Docker (5)**: backend `Dockerfile`; compose starts backend + Postgres/pgvector + embedder (+ Redis/worker); `docker compose up` works on a fresh clone (was in Later; compose today runs only the embedder)
+- [x] **B11 Docker (5)**: backend `Dockerfile` (runs migrations, honours `PORT`); `docker compose up --build` starts api + worker + Postgres/pgvector + Redis + embedder from `backend/.env`
 - [ ] **B10 Auth (7)**: `GET /auth/me` (today `GET /auth/` is a placeholder)
 - [ ] **B8 RAG (8)**: a standalone ingest script (chunk + embed + store from files); today ingest runs via the API worker and the seed
 - [x] **B10 roles**: first platform admin via `ADMIN_EMAIL` (registered user promoted at startup)
