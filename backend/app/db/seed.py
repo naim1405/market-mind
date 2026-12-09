@@ -12,7 +12,7 @@ Safe to re-run:
 - seed customers (psid "seed-…") and their messages and orders are deleted and recreated;
 - real customers, messages and orders on the page are never touched.
 
-Knowledge is indexed through the embedder (EMBEDDINGS_URL); if it's down, entries
+Knowledge is indexed through the embedder (EMBEDDINGS_URL, or Google); if it's down, entries
 are saved anyway and get indexed the next time they're edited or the seed re-runs.
 """
 

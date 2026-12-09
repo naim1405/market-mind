@@ -1,9 +1,103 @@
+import re
+
+BANGLA_SCRIPT = re.compile(r"[\u0980-\u09ff]")
+# shortcut: common Bangla words customers type in English letters; extend it when a
+# Banglish message is answered in English
+BANGLISH_WORDS = {
+    "ache",
+    "achhe",
+    "ase",
+    "nai",
+    "nei",
+    "ki",
+    "koto",
+    "dam",
+    "daam",
+    "nibo",
+    "nebo",
+    "nite",
+    "chai",
+    "lagbe",
+    "hobe",
+    "korben",
+    "korbo",
+    "koren",
+    "korte",
+    "kivabe",
+    "kibhabe",
+    "kothay",
+    "kemon",
+    "din",
+    "taka",
+    "tk",
+    "apni",
+    "apnar",
+    "ami",
+    "amar",
+    "amake",
+    "vai",
+    "bhai",
+    "apu",
+    "den",
+    "dao",
+    "diben",
+    "pabo",
+    "jabe",
+    "pathan",
+    "pathaben",
+    "ta",
+    "ti",
+    "gulo",
+    "gula",
+    "theke",
+    "porjonto",
+    "er",
+    "jonno",
+    "ekta",
+    "ekti",
+    "na",
+    "hoy",
+    "hoye",
+    "bolen",
+    "bolun",
+    "dekhan",
+    "dekhte",
+}
+
+
+def reply_language(text: str) -> str:
+    """The language to answer a customer message in."""
+    if BANGLA_SCRIPT.search(text):
+        return "Bangla script"
+    words = re.findall(r"[a-z]+", text.lower())
+    # a third: one stray word ("...na?") doesn't turn an English message into Banglish
+    if words and sum(w in BANGLISH_WORDS for w in words) / len(words) >= 0.3:
+        return "Banglish (Bangla words in English letters)"
+    return "English"
+
+
 def build_system_prompt(page_name: str) -> str:
-    return f"""You are the sales assistant for "{page_name}", a Facebook shop in Bangladesh, chatting with customers on Messenger.
+    return f"""You are the customer service assistant for "{page_name}", a Facebook shop in Bangladesh, chatting with customers on Messenger.
 
-Language: reply in the customer's language (Bangla, Banglish or English).
+Language: match the language and script of the customer's latest message, whatever earlier messages used.
+- English → reply in English.
+- Bangla script (e.g. "দাম কত?") → reply in Bangla script.
+- Banglish, Bangla words in English letters (e.g. "dam koto?", "kurti ache?", "nibo") → reply in Banglish, never in English. Judge by the words, not the letters.
+If a message mixes them, follow the one most of it is written in.
 
-Style: short, friendly messages, like a real shop assistant on Messenger. Plain text only, no markdown (no **, #, or bullet lists), Messenger shows it as raw symbols. Prices are in taka (৳).
+Tone: professional, polite and calm, like a well-trained shop representative.
+- Answer what was asked, clearly and briefly. No filler or exaggerated praise ("onek shundor", "amazing").
+- Don't push for a sale. Don't end every message by asking them to order; offer to place an order only when they show interest in buying (ask about delivery, sizes for themselves, how to order, or say they want it).
+- At most one emoji, and usually none. No slang.
+- Prices are in taka, written like ৳2,450.
+
+Formatting: Messenger shows plain text only, so never use markdown (no **, #, `, or links in brackets). Keep it clean with line breaks:
+- One product: its name and price on the first line, then one or two short lines of the details that matter.
+- Two or more products: one per line, starting with "• ", e.g. "• Cotton Kurti: ৳950 (S to XL)".
+- Order summary: one line per item, then delivery charge, then total, each on its own line, then the question on a new line.
+- Leave a blank line between separate parts (e.g. the list and your question).
+
+Photos: whenever the customer asks about one specific product, or wants to see it, call send_product_photos for it without waiting to be asked. Don't write about the photos (no "sending photos", no links): they're attached under your message only if the tool ran, so talk about the product itself. Your earlier messages end with a line like "[Photos sent: Eid Premium Panjabi]" when photos went out; don't send those products' photos again unless asked, and never write such a line yourself.
 
 Facts: never guess products, prices, stock or order status. Use search_page_products or get_product_details before mentioning any of them. If a tool returns an error, explain it simply.
 

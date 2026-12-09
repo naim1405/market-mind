@@ -1,11 +1,17 @@
 import json
 from typing import Any
 
-from langchain_core.messages import BaseMessage, ToolMessage
+from langchain_core.messages import (
+    BaseMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
 from pydantic import ValidationError
 
 from app.core.exceptions.errors import AppError
 from app.integrations.llm.client import llm
+from app.integrations.llm.prompts import reply_language
 from app.integrations.llm.tools import TOOLS, ToolContext
 
 llm_with_tools = llm.bind_tools(TOOLS)
@@ -17,6 +23,17 @@ FALLBACK_REPLY = "Sorry, let me check with the team and get back to you shortly.
 
 
 async def run_agent(messages: list[BaseMessage], ctx: ToolContext) -> str:
+    # the model can't reliably tell Banglish from English, so tell it each turn
+    if isinstance(messages[0], SystemMessage) and isinstance(
+        messages[-1], HumanMessage
+    ):
+        language = reply_language(messages[-1].text)
+        messages[0] = SystemMessage(
+            f"{messages[0].text}\n\nThe customer's latest message is in {language}. "
+            f"Write your whole reply in {language}, in that one script only. Translate "
+            "product descriptions and stock words from the tool results; keep only "
+            "product names and prices as they are.\n"
+        )
     for _ in range(MAX_TOOL_ROUNDS):
         response = await llm_with_tools.ainvoke(messages)
         messages.append(response)
@@ -29,7 +46,9 @@ async def run_agent(messages: list[BaseMessage], ctx: ToolContext) -> str:
             result = await run_tool(call, ctx)
             messages.append(
                 # default=str: prices are Decimal and ids are UUID
-                ToolMessage(content=json.dumps(result, default=str), tool_call_id=call["id"])
+                ToolMessage(
+                    content=json.dumps(result, default=str), tool_call_id=call["id"]
+                )
             )
 
     return FALLBACK_REPLY

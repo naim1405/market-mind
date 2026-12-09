@@ -17,7 +17,7 @@ class Settings(BaseSettings):
 
     # db
     DB_HOST: str = "db"
-    DB_PORT: str = 5432
+    DB_PORT: int = 5432
     DB_USER: str = "postgres"
     DB_PASSWORD: SecretStr = SecretStr(secret_value="postgres")
     DB_NAME: str = "market_mind_ai"
@@ -46,8 +46,10 @@ class Settings(BaseSettings):
     AI_API_KEY:str
     AI_MODEL:str="gemini-3.5-flash-lite"
 
-    # embedder
-    EMBEDDINGS_URL: str = "http://127.0.0.1:8090"
+    # local embedder, if empty switch to google embedding api
+    EMBEDDINGS_URL: str | None = None
+    # google embedder
+    EMBEDDING_MODEL: str = "gemini-embedding-001"
     EMBEDDING_DIM: int = 768
 
     # cloudinary (product images, uploaded straight from the browser)

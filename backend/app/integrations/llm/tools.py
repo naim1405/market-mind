@@ -1,5 +1,5 @@
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Annotated
 
@@ -28,6 +28,15 @@ class ToolContext:
     product_service: ProductService
     order_service: OrderService
     knowledge_service: KnowledgeService
+    # photo urls the model chose to show; sent after the reply text
+    photos: list[str] = field(default_factory=list)
+    photo_products: list[str] = field(
+        default_factory=list
+    )  # names, saved with the reply
+
+
+# Messenger shows each photo as its own message; more than this floods the chat
+MAX_PHOTOS_PER_REPLY = 10
 
 
 # what the model sends for each cart line; float, not Decimal, keeps the schema a plain number
@@ -53,7 +62,11 @@ def to_order_items(items: list[CartItem]) -> list[OrderItemCreate]:
 
 def public_product(product) -> dict:
     # public schema only: the floor price and max discount must never reach the model
-    return ProductPublicResponse.model_validate(product).model_dump(mode="json")
+    data = ProductPublicResponse.model_validate(product).model_dump(mode="json")
+    # a count, not the links: a link pasted into Messenger stays a link, photos go out
+    # through send_product_photos
+    data["photo_count"] = len(data.pop("image_urls"))
+    return data
 
 
 def order_summary(order: Order) -> dict:
@@ -94,7 +107,7 @@ async def search_page_products(
 async def get_product_details(
     ctx: Annotated[ToolContext, InjectedToolArg], product_id: uuid.UUID
 ) -> dict:
-    """Get full details of one product (description, price, stock, images) by its id.
+    """Get full details of one product (description, price, stock, photo count) by its id.
     Use after search_page_products when the customer asks about a specific product."""
     product = await ctx.product_service.get_product(
         page_id=ctx.page.id, product_id=product_id
@@ -184,9 +197,33 @@ async def search_knowledge_base(
     return [chunk.content for chunk, distance in results]
 
 
+@tool
+async def send_product_photos(
+    ctx: Annotated[ToolContext, InjectedToolArg], product_id: uuid.UUID
+) -> dict:
+    """Send the customer this product's photos with your reply.
+    Call it whenever you talk about one specific product, unless its photos were
+    already sent in this chat."""
+    product = await ctx.product_service.get_product(
+        page_id=ctx.page.id, product_id=product_id
+    )
+    room = MAX_PHOTOS_PER_REPLY - len(ctx.photos)
+    new = [url for url in product.image_urls if url not in ctx.photos][: max(room, 0)]
+    if not new:
+        reason = "This product has no photos." if room > 0 else "Photo limit reached."
+        return {"error": reason}
+    ctx.photos.extend(new)
+    ctx.photo_products.append(product.name)
+    return {
+        "photos_sent": len(new),
+        "note": "Attached under your reply; don't mention them.",
+    }
+
+
 TOOLS = [
     search_page_products,
     get_product_details,
+    send_product_photos,
     evaluate_offer,
     quote_order,
     confirm_order,
