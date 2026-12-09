@@ -1,4 +1,5 @@
-import { Geist, Geist_Mono, Inter } from "next/font/google"
+import type { Metadata, Viewport } from "next"
+import { Geist_Mono, Inter } from "next/font/google"
 
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
@@ -13,7 +14,14 @@ const fontMono = Geist_Mono({
   variable: "--font-mono",
 })
 
-export const metadata = { title: "Market Mind" }
+// the app has its own light and dark themes: stop browser dark modes (Chrome's
+// auto dark, Dark Reader) from recolouring it on top
+export const metadata: Metadata = {
+  title: "Market Mind",
+  other: { "darkreader-lock": "true" },
+}
+
+export const viewport: Viewport = { colorScheme: "light dark" }
 
 export default function RootLayout({
   children,
