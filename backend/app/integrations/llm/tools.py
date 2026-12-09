@@ -202,8 +202,8 @@ async def send_product_photos(
     ctx: Annotated[ToolContext, InjectedToolArg], product_id: uuid.UUID
 ) -> dict:
     """Send the customer this product's photos with your reply.
-    Call it whenever you talk about one specific product, unless its photos were
-    already sent in this chat."""
+    Call it for every product your reply shows (one or several) that has photos,
+    unless its photos were already sent in this chat."""
     product = await ctx.product_service.get_product(
         page_id=ctx.page.id, product_id=product_id
     )
