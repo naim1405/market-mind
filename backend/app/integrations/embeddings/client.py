@@ -2,6 +2,8 @@ import logging
 import time
 
 import httpx
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from pydantic import SecretStr
 
 QUERY_PREFIX = "task: search result | query: "
 logger = logging.getLogger("uvicorn.error")
@@ -38,3 +40,26 @@ class EmbeddingClient:
     # Ingested information or actual corpus
     async def embed_document(self, title: str, text: str) -> list[float]:
         return await self.embed(f"title: {title} | text: {text}")
+
+
+# Gemini API embeddings, 
+class GoogleEmbeddingClient:
+    def __init__(self, model: str, api_key: str, dim: int):
+        self.dim = dim  # the vector column's size; Gemini returns 3072 numbers unless told
+        self.model = GoogleGenerativeAIEmbeddings(model=model, api_key=SecretStr(api_key))
+
+    async def embed_query(self, question: str) -> list[float]:
+        return await self.model.aembed_query(
+            question, task_type="RETRIEVAL_QUERY", output_dimensionality=self.dim
+        )
+
+    async def embed_document(self, title: str, text: str) -> list[float]:
+        return await self.model.aembed_query(
+            text,
+            task_type="RETRIEVAL_DOCUMENT",
+            title=title,
+            output_dimensionality=self.dim,
+        )
+
+
+Embedder = EmbeddingClient | GoogleEmbeddingClient

@@ -4,7 +4,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions.errors import BadRequestError, ConflictError, NotFoundError
-from app.integrations.embeddings.client import EmbeddingClient
+from app.integrations.embeddings.client import Embedder
 from app.modules.knowledge.models import KnowledgeChunk, KnowledgeEntry, KnowledgeType
 from app.modules.knowledge.repositories import KnowledgeRepository
 from app.modules.knowledge.schemas import (
@@ -45,7 +45,7 @@ class KnowledgeService:
     def __init__(
         self,
         knowledge_repo: KnowledgeRepository,
-        embedding_client: EmbeddingClient | None = None,
+        embedding_client: Embedder | None = None,
     ):
         self.knowledge_repo = knowledge_repo
         self.embedding_client = embedding_client
