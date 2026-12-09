@@ -1,6 +1,12 @@
 """Fill one page with demo data in every table, for testing.
 
+    uv run python -m app.db.upload_seed_images  # uploads demo photos and prints SKU/URL pairs
+    # Paste the printed URLs into SEED_IMAGE_URLS_BY_SKU below.
     uv run python -m app.db.seed
+
+The uploader uses CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET
+from backend/.env. If the URL map below is empty, new products get no seed photo and
+existing product photos are left unchanged.
 
 Which page:
 - SEED_PAGE_ID in .env: that page (e.g. your own connected test page).
@@ -20,7 +26,6 @@ import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from urllib.parse import quote
 
 import httpx
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -58,9 +63,60 @@ class SeedSettings(BaseSettings):
 SEED_PSID = "seed-"  # marks seed customers, so a re-run only replaces seed data
 DEMO_FACEBOOK_ID = "seed-demo-page"
 
-
-def image(name: str) -> str:
-    return f"https://placehold.co/600x600?text={quote(name)}"
+# Paste the uploader's product_id/SKU + URL log into this map after upload.
+# Keep each SKU's URLs in main, then alt order.
+# BEGIN SEED IMAGE URLS
+SEED_IMAGE_URLS_BY_SKU: dict[str, list[str]] = {
+    "TSH-001": [
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796835316/market-mind-seed/products/TSH-001.jpg",
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796836302/market-mind-seed/products/TSH-001/alt.jpg",
+    ],
+    "TSH-002": [
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796835318/market-mind-seed/products/TSH-002.jpg",
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796836304/market-mind-seed/products/TSH-002/alt.jpg",
+    ],
+    "PLO-001": [
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796835320/market-mind-seed/products/PLO-001.jpg",
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796836305/market-mind-seed/products/PLO-001/alt.jpg",
+    ],
+    "PNJ-001": [
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796835321/market-mind-seed/products/PNJ-001.jpg",
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796836307/market-mind-seed/products/PNJ-001/alt.jpg",
+    ],
+    "PNJ-002": [
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796835323/market-mind-seed/products/PNJ-002.jpg",
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796836309/market-mind-seed/products/PNJ-002/alt.jpg",
+    ],
+    "JNS-001": [
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796835325/market-mind-seed/products/JNS-001.jpg",
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796836310/market-mind-seed/products/JNS-001/alt.jpg",
+    ],
+    "SHR-001": [
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796835326/market-mind-seed/products/SHR-001.jpg",
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796836312/market-mind-seed/products/SHR-001/alt.jpg",
+    ],
+    "SHR-002": [
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796835328/market-mind-seed/products/SHR-002.jpg",
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796836313/market-mind-seed/products/SHR-002/alt.jpg",
+    ],
+    "ACC-001": [
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796835330/market-mind-seed/products/ACC-001.jpg",
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796836315/market-mind-seed/products/ACC-001/alt.jpg",
+    ],
+    "ACC-002": [
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796835331/market-mind-seed/products/ACC-002.jpg",
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796836316/market-mind-seed/products/ACC-002/alt.jpg",
+    ],
+    "GAD-001": [
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796835333/market-mind-seed/products/GAD-001.jpg",
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796836318/market-mind-seed/products/GAD-001/alt.jpg",
+    ],
+    "GAD-002": [
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796835335/market-mind-seed/products/GAD-002.jpg",
+        "https://res.cloudinary.com/dw4kt9ib7/image/upload/v1796836319/market-mind-seed/products/GAD-002/alt.jpg",
+    ],
+}
+# END SEED IMAGE URLS
 
 
 # --- data ---
@@ -238,9 +294,15 @@ async def resolve_page(session: AsyncSession, settings: SeedSettings) -> Pages:
     return page
 
 
-async def seed_products(session: AsyncSession, page: Pages) -> dict[str, Product]:
+async def seed_products(
+    session: AsyncSession,
+    page: Pages,
+    image_urls_by_sku: dict[str, list[str]] | None = None,
+) -> dict[str, Product]:
+    image_urls_by_sku = image_urls_by_sku or {}
     for sku, name, category, description, selling, floor, pct, stock in PRODUCTS:
         # validate through the same schema the API uses
+        product_image_urls = image_urls_by_sku.get(sku, [])
         data = ProductCreate(
             sku=sku,
             name=name,
@@ -250,12 +312,17 @@ async def seed_products(session: AsyncSession, page: Pages) -> dict[str, Product
             min_floor_price=Decimal(floor),
             max_discount_pct=Decimal(pct),
             stock_qty=stock,
-            image_urls=[image(name)],
+            image_urls=product_image_urls,
         ).model_dump()
         stmt = insert(Product).values(page_id=page.id, **data)
+        update_fields = {k: stmt.excluded[k] for k in data if k != "sku"}
+        # If the optional upload step hasn't run, leave existing product photos alone.
+        # A newly inserted seeded product still gets an empty image_urls list.
+        if sku not in image_urls_by_sku:
+            update_fields.pop("image_urls", None)
         stmt = stmt.on_conflict_do_update(
             index_elements=["page_id", "sku"],
-            set_={k: stmt.excluded[k] for k in data if k != "sku"},
+            set_=update_fields,
         )
         await session.execute(stmt)
     products = await session.scalars(select(Product).where(Product.page_id == page.id))
@@ -377,9 +444,22 @@ async def index_knowledge(entry_ids: list[uuid.UUID]) -> int:
 
 async def seed() -> None:
     settings = SeedSettings()
+    seed_image_urls = SEED_IMAGE_URLS_BY_SKU
+    if seed_image_urls:
+        photo_count = sum(len(urls) for urls in seed_image_urls.values())
+        print(
+            f"Using {photo_count} uploaded Cloudinary photos "
+            f"across {len(seed_image_urls)} products"
+        )
+    else:
+        print(
+            "No Cloudinary seed URLs are embedded yet. Run the uploader, then paste its "
+            "URL log into SEED_IMAGE_URLS_BY_SKU; existing product photos will be preserved."
+        )
+
     async with SessionLocal() as session:
         page = await resolve_page(session, settings)
-        products = await seed_products(session, page)
+        products = await seed_products(session, page, seed_image_urls)
         await seed_delivery(session, page)
         entry_ids = await seed_knowledge(session, page)
         orders = await seed_conversations_and_orders(session, page, products)
