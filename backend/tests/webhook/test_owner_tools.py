@@ -232,3 +232,17 @@ async def test_prompt_rejects_bad_numbers(ctx):
         await prompt("daily_briefing", last_days="soon")
     with pytest.raises(MCPError, match="threshold"):
         await prompt("restock_plan", threshold="-1")
+
+
+def test_mcp_accepts_the_public_host():
+    from urllib.parse import urlsplit
+
+    from mcp.server.transport_security import TransportSecurityMiddleware
+
+    from app.core.config import get_settings
+    from app.mcp.server import transport_security
+
+    check = TransportSecurityMiddleware(transport_security)
+    assert check._validate_host(urlsplit(get_settings().API_URL).netloc)
+    assert check._validate_host("localhost:8000")
+    assert not check._validate_host("evil.example")

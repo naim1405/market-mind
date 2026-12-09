@@ -1,5 +1,8 @@
+from urllib.parse import urlsplit
+
 from mcp.server import MCPServer
 from mcp.server.auth.settings import AuthSettings
+from mcp.server.transport_security import TransportSecuritySettings
 
 from app.core.config import get_settings
 from app.mcp.auth import McpTokenVerifier
@@ -28,4 +31,14 @@ for uri, fn in OWNER_RESOURCES.items():
 for fn in OWNER_PROMPTS:
     mcp.prompt()(fn)
 
-mcp_app = mcp.streamable_http_app(streamable_http_path="/")
+# the sdk only accepts localhost Host headers by default (DNS rebinding protection):
+# also allow the public host from API_URL, or a deployed server answers 421
+LOCAL = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+transport_security = TransportSecuritySettings(
+    allowed_hosts=[urlsplit(settings.API_URL).netloc, *LOCAL],
+    allowed_origins=[settings.API_URL, *(f"http://{h}" for h in LOCAL)],
+)
+
+mcp_app = mcp.streamable_http_app(
+    streamable_http_path="/", transport_security=transport_security
+)
