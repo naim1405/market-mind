@@ -5,8 +5,8 @@
 | | |
 |---|---|
 | **Git repo** | https://github.com/naim1405/market-mind |
-| **Demo video (Google Drive)** | _TODO: add link (sharing: Anyone with the link can view)_ |
-| **Live API (Swagger)** | _TODO: add Render link_ `https://market-mind.bebsapati.com/docs` |
+| **Demo video (Google Drive)** | https://drive.google.com/file/d/1SzMBW39MjXgP3Nb84mS5taAQ7rdbG57k/view?usp=sharing |
+| **Live API (Swagger)** | https://market-mind.bebsapati.com/docs |
 
 ---
 
