@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MarketMindAI · Data flows</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --ink: #1d2330; --muted: #6b7280; --line: #d8d3c8;
+    --card: #ffffff; --accent: #0f766e; --accent-soft: #e6f2f0; --warn: #b45309; --warn-soft: #fdf3e6;
+    --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #e9e6df; font-family: Inter, "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+  .deck { height: 100%; display: grid; place-items: center; }
+  .slide {
+    display: none; width: min(96vw, calc(96vh * 16 / 9)); aspect-ratio: 16 / 9;
+    background: var(--bg); border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.12);
+    padding: 4% 5% 5.5%; flex-direction: column; gap: 2.2vh; overflow: hidden; position: relative;
+    font-size: min(1.6vw, 2.85vh);
+  }
+  .slide.active { display: flex; }
+  .kicker { color: var(--accent); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: .72em; }
+  h1 { font-size: 2.6em; line-height: 1.1; letter-spacing: -.02em; }
+  h2 { font-size: 1.75em; letter-spacing: -.01em; }
+  .lead { color: var(--muted); font-size: 1em; max-width: 60ch; }
+  code, .file { font-family: var(--mono); }
+  .file { font-size: .62em; color: var(--muted); display: block; margin-top: .45em; line-height: 1.35; overflow-wrap: anywhere; }
+
+  /* a flow: boxes joined by arrows */
+  .flow { display: flex; align-items: stretch; gap: 0; flex-wrap: nowrap; }
+  .step {
+    flex: 1 1 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: .8em .85em; min-width: 0;
+  }
+  .step b { display: block; font-size: .9em; }
+  .step span { display: block; font-size: .72em; color: var(--ink); opacity: .8; margin-top: .3em; line-height: 1.35; }
+  .step.hl { border-color: var(--accent); background: var(--accent-soft); }
+  .step.ext { border-style: dashed; }
+  .arrow { flex: 0 0 1.6em; display: grid; place-items: center; color: var(--accent); font-size: 1.1em; }
+  .row-label { font-size: .7em; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: .5em; }
+
+  .loop {
+    border: 2px dashed var(--accent); border-radius: 12px; padding: .9em 1em .9em; position: relative;
+  }
+  .loop::before {
+    content: attr(data-label); position: absolute; top: -.75em; left: 1em; background: var(--bg);
+    padding: 0 .5em; color: var(--accent); font-size: .7em; font-weight: 700;
+  }
+  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1em; margin-top: auto; }
+  .note { background: var(--card); border-left: 3px solid var(--accent); border-radius: 6px; padding: .65em .8em; font-size: .72em; line-height: 1.4; }
+  .note.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+  .note b { display: block; margin-bottom: .2em; }
+
+  /* overview */
+  .arch { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 1.6em; align-items: center; flex: 1; }
+  .col { display: flex; flex-direction: column; gap: .7em; }
+  .core { background: var(--ink); color: #fff; border-radius: 12px; padding: 1em 1.1em; }
+  .core b { font-size: 1em; }
+  .core .layer { background: rgba(255,255,255,.08); border-radius: 6px; padding: .4em .6em; margin-top: .5em; font-size: .75em; }
+  .core .layer code { color: #9fe3d9; font-size: .9em; }
+
+  .title-slide { justify-content: center; }
+  .title-slide .flows { display: flex; gap: .6em; flex-wrap: wrap; margin-top: 1em; }
+  .pill { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: .35em .9em; font-size: .8em; }
+  .pill i { color: var(--accent); font-style: normal; font-weight: 700; margin-right: .3em; }
+
+  .footer { position: absolute; bottom: 2.2%; left: 5%; right: 5%; display: flex; justify-content: space-between; font-size: .6em; color: var(--muted); }
+  .hint { position: fixed; bottom: 10px; right: 14px; font-size: 12px; color: #8a8579; }
+  @media print { .hint { display: none; } }
+</style>
+</head>
+<body>
+<div class="deck">
+
+  <!-- 1 · title -->
+  <section class="slide title-slide">
+    <div class="kicker">MarketMindAI · how it works</div>
+    <h1>Five data flows,<br>from request to database</h1>
+    <p class="lead">An AI sales assistant and operations copilot for Bangladeshi Facebook shops. FastAPI · PostgreSQL + pgvector · LLM tool calling · RAG · MCP.</p>
+    <div class="flows">
+      <span class="pill"><i>1</i>API</span>
+      <span class="pill"><i>2</i>Chat + tools</span>
+      <span class="pill"><i>3</i>RAG</span>
+      <span class="pill"><i>4</i>MCP</span>
+      <span class="pill"><i>5</i>Auth</span>
+    </div>
+  </section>
+
+  <!-- 2 · overview -->
+  <section class="slide">
+    <div class="kicker">The big picture</div>
+    <h2>Three ways in, one set of services</h2>
+    <div class="arch">
+      <div class="col">
+        <div class="step ext"><b>Customer on Messenger</b><span>Meta calls our webhook</span></div>
+        <div class="step ext"><b>Shop owner dashboard</b><span>Next.js · JWT</span></div>
+        <div class="step ext"><b>Owner's AI app</b><span>Claude Desktop, Cursor… over MCP</span></div>
+      </div>
+      <div class="core">
+        <b>FastAPI backend</b>
+        <div class="layer"><code>/api/v1</code> controllers: HTTP only</div>
+        <div class="layer"><code>/mcp</code> + stdio: MCP server</div>
+        <div class="layer">services: business logic</div>
+        <div class="layer">repositories: SQL queries</div>
+        <div class="layer">taskiq worker: Messenger replies, indexing</div>
+      </div>
+      <div class="col">
+        <div class="step hl"><b>PostgreSQL + pgvector</b><span>users, pages, products, orders, customers, messages, knowledge chunks</span></div>
+        <div class="step"><b>LLM (Gemini)</b><span>decides which tool to call</span></div>
+        <div class="step"><b>Embedder</b><span>EmbeddingGemma container, or the Google API</span></div>
+        <div class="step"><b>Redis · Courier</b><span>task queue · parcel booking</span></div>
+      </div>
+    </div>
+    <div class="footer"><span>app/modules/&lt;feature&gt;/ → controllers · services · repositories · schemas · models · dependencies</span><span>2</span></div>
+  </section>
+
+  <!-- 3 · API -->
+  <section class="slide">
+    <div class="kicker">Flow 1</div>
+    <h2>API: create a product</h2>
+    <p class="lead"><code>POST /api/v1/pages/{page_id}/products/</code> with a JSON body and a Bearer token</p>
+    <div class="flow">
+      <div class="step ext"><b>Client</b><span>dashboard or Swagger</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Controller</b><span>validates the body with a Pydantic schema; HTTP only</span><code class="file">products/controllers.py<br>create_product</code></div>
+      <div class="arrow">→</div>
+      <div class="step hl"><b>Depends</b><span>DB session, current user, shop_owner role, page ownership</span><code class="file">pages/dependencies.py<br>get_page_id</code></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Service</b><span>rules: duplicate SKU → ConflictError</span><code class="file">products/services.py</code></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Repository</b><span>async SQLAlchemy query</span><code class="file">products/repositories.py</code></div>
+      <div class="arrow">→</div>
+      <div class="step hl"><b>Postgres</b><span>products table (Alembic migration)</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Response</b><span>Pydantic model → JSON, 201</span><code class="file">products/schemas.py</code></div>
+    </div>
+    <div class="notes">
+      <div class="note"><b>Status codes</b>201 created · 404 missing · 409 duplicate · 401 bad token · 403 wrong role · 422 bad input</div>
+      <div class="note"><b>Global handlers</b>Custom errors become <code>{"detail": …}</code>. No stack traces or raw DB errors.<code class="file">core/exceptions/handlers.py</code></div>
+      <div class="note warn"><b>Another shop's page → 404</b>We never confirm that someone else's page id exists.</div>
+    </div>
+    <div class="footer"><span>Every /pages/{page_id}/… route goes through get_page_id</span><span>3</span></div>
+  </section>
+
+  <!-- 4 · chat + tools -->
+  <section class="slide">
+    <div class="kicker">Flow 2</div>
+    <h2>Chat + tools: a customer messages the page</h2>
+    <div class="flow">
+      <div class="step ext"><b>Messenger</b><span>"panjabi dam koto?"</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Webhook</b><span>checks Meta's signature, queues the event, replies 200 at once</span><code class="file">facebook/webhook/controllers.py</code></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Worker task</b><span>taskiq via Redis</span><code class="file">workers/tasks/facebook.py</code></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>WebhookService</b><span>saves the message, loads recent history, builds the system prompt</span><code class="file">webhook/services.py</code></div>
+    </div>
+    <div class="loop" data-label="agent loop · integrations/llm/agent.py · run_agent">
+      <div class="flow">
+        <div class="step hl"><b>LLM decides</b><span>answer, or call a tool with arguments</span></div>
+        <div class="arrow">→</div>
+        <div class="step"><b>Our code runs the tool</b><span>run_tool → e.g. search_page_products, evaluate_offer, confirm_order</span><code class="file">integrations/llm/tools.py</code></div>
+        <div class="arrow">→</div>
+        <div class="step"><b>Service → repository</b><span>real data, scoped to this page</span></div>
+        <div class="arrow">→</div>
+        <div class="step"><b>Result back to the model</b><span>as a ToolMessage; loops until it answers</span></div>
+      </div>
+    </div>
+    <div class="flow">
+      <div class="step"><b>Reply saved</b><span>multi-turn: next message sees it</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Cleaned for Messenger</b><span>no markdown, split under 2000 chars</span></div>
+      <div class="arrow">→</div>
+      <div class="step ext"><b>Send API</b><span>text, then product photos grouped</span></div>
+    </div>
+    <div class="footer"><span>Floor price never reaches the model: evaluate_offer returns only a decision and a price</span><span>4</span></div>
+  </section>
+
+  <!-- 5 · RAG -->
+  <section class="slide">
+    <div class="kicker">Flow 3</div>
+    <h2>RAG: answers from the shop's own policies</h2>
+    <div>
+      <div class="row-label">Ingest · when an entry is created or edited</div>
+      <div class="flow">
+        <div class="step ext"><b>Knowledge entry</b><span>return policy, delivery, FAQ…</span><code class="file">POST …/knowledge/ · seed</code></div>
+        <div class="arrow">→</div>
+        <div class="step"><b>Queued</b><span>worker task</span><code class="file">workers/tasks/embeddings.py</code></div>
+        <div class="arrow">→</div>
+        <div class="step"><b>Chunk</b><span>policies split at 1000 chars, 150 overlap; FAQs stay whole</span><code class="file">knowledge/services.py · ingest_entry</code></div>
+        <div class="arrow">→</div>
+        <div class="step"><b>Embed</b><span>768-dim vector per chunk</span><code class="file">integrations/embeddings/client.py</code></div>
+        <div class="arrow">→</div>
+        <div class="step hl"><b>pgvector</b><span>knowledge_chunks, old chunks replaced</span><code class="file">repositories.py · replace_chunks</code></div>
+      </div>
+    </div>
+    <div>
+      <div class="row-label">Query · during a chat</div>
+      <div class="flow">
+        <div class="step ext"><b>"refund policy?"</b><span>model calls search_knowledge_base</span></div>
+        <div class="arrow">→</div>
+        <div class="step"><b>Embed question</b><span>embed_query</span></div>
+        <div class="arrow">→</div>
+        <div class="step hl"><b>Hybrid search</b><span>vector similarity + full-text keywords</span><code class="file">search · keyword_search</code></div>
+        <div class="arrow">→</div>
+        <div class="step"><b>Merge by rank</b><span>reciprocal rank fusion, top chunks</span></div>
+        <div class="arrow">→</div>
+        <div class="step"><b>LLM answers</b><span>only from the chunks</span></div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note warn"><b>Nothing relevant found</b>The system prompt says: don't guess; say you'll check with the team.<code class="file">integrations/llm/prompts.py</code></div>
+      <div class="note"><b>Why hybrid</b>Vectors catch meaning ("can I send it back?"); keywords catch exact words like "bKash".</div>
+      <div class="note"><b>Two embedders</b>Local container if EMBEDDINGS_URL is set, else Google: fits a small VPS.</div>
+    </div>
+    <div class="footer"><span>Each page only ever searches its own chunks</span><span>5</span></div>
+  </section>
+
+  <!-- 6 · MCP -->
+  <section class="slide">
+    <div class="kicker">Flow 4</div>
+    <h2>MCP: the shop owner's AI app talks to the shop</h2>
+    <div class="flow">
+      <div class="step ext"><b>MCP client</b><span>Claude Desktop, Inspector…</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Transport</b><span>HTTP <code>/mcp</code> with Bearer token, or stdio with MARKET_MIND_TOKEN</span><code class="file">main.py mount · mcp/__main__.py</code></div>
+      <div class="arrow">→</div>
+      <div class="step hl"><b>Token check</b><span>hashed token, not expired → which page</span><code class="file">mcp/auth.py · McpTokenService.verify</code></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Tool · resource · prompt</b><span>registered on the server</span><code class="file">mcp/server.py</code></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Same services</b><span>own DB session per call, committed</span><code class="file">mcp/dependencies.py</code></div>
+      <div class="arrow">→</div>
+      <div class="step hl"><b>Postgres</b></div>
+    </div>
+    <div class="notes">
+      <div class="note"><b>Tools (10)</b>search products, low stock, list / get orders, sales summary, customer chat, update order status, update product, book courier, courier status<code class="file">mcp/tools.py</code></div>
+      <div class="note"><b>Resources (3)</b>products://low-stock<br>reports://sales-summary<br>orders://{order_id}<code class="file">mcp/resources.py</code></div>
+      <div class="note"><b>Prompts (2)</b>daily_briefing · restock_plan: attach data, then guide the tool calls<code class="file">mcp/prompts.py</code></div>
+    </div>
+    <div class="footer"><span>Tokens are created and revoked in Settings → Connect an AI app; each one is tied to one page</span><span>6</span></div>
+  </section>
+
+  <!-- 7 · Auth -->
+  <section class="slide">
+    <div class="kicker">Flow 5</div>
+    <h2>Auth: who you are, and what you may touch</h2>
+    <div>
+      <div class="row-label">Register and login</div>
+      <div class="flow">
+        <div class="step ext"><b>POST /auth/register</b><span>email + password</span></div>
+        <div class="arrow">→</div>
+        <div class="step"><b>Hash</b><span>Argon2 (pwdlib)</span><code class="file">core/security.py · hash_password</code></div>
+        <div class="arrow">→</div>
+        <div class="step ext"><b>POST /auth/login</b><span>verify the hash</span><code class="file">auth/services.py · login</code></div>
+        <div class="arrow">→</div>
+        <div class="step hl"><b>Issue tokens</b><span>access JWT with exp (30 min) + refresh cookie (7 days)</span><code class="file">create_access_token</code></div>
+      </div>
+    </div>
+    <div>
+      <div class="row-label">Every request</div>
+      <div class="flow">
+        <div class="step ext"><b>Bearer token</b></div>
+        <div class="arrow">→</div>
+        <div class="step"><b>Decode</b><span>signature + expiry, else 401</span><code class="file">decode_access_token</code></div>
+        <div class="arrow">→</div>
+        <div class="step hl"><b>Load user from DB</b><span>role read from the database, not the token</span><code class="file">users/dependencies.py · get_current_user</code></div>
+        <div class="arrow">→</div>
+        <div class="step"><b>Role check</b><span>shop_owner / platform_admin, else 403</span><code class="file">require_role</code></div>
+        <div class="arrow">→</div>
+        <div class="step"><b>Owns the page?</b><span>else 404</span><code class="file">get_page_id</code></div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><b>Same error</b>Wrong email and wrong password both return the same 401.</div>
+      <div class="note"><b>Domain writes</b>Need a shop_owner who owns the page: the owner is the admin of their shop. Customers have no account.</div>
+      <div class="note"><b>First platform admin</b>Registers normally; ADMIN_EMAIL promotes them at startup.</div>
+    </div>
+    <div class="footer"><span></span><span>7</span></div>
+  </section>
+
+  <!-- 8 · courier -->
+  <section class="slide">
+    <div class="kicker">Design note</div>
+    <h2>Couriers are swappable</h2>
+    <div class="flow">
+      <div class="step"><b>Order service · MCP tool</b><span>books parcels, syncs status</span></div>
+      <div class="arrow">→</div>
+      <div class="step hl"><b>CourierClient</b><span>an interface (Protocol): <code>book(parcel)</code>, <code>track(tracking_id)</code></span><code class="file">integrations/courier/client.py</code></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>get_courier_client()</b><span>the one place that picks the courier, injected with Depends</span><code class="file">courier/dependencies.py</code></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>MockCourier today</b><span>Steadfast / Pathao / RedX next to it later</span><code class="file">courier/mock.py</code></div>
+    </div>
+    <div class="notes">
+      <div class="note"><b>Adding a real courier</b>Write a class with the same two methods, return it from get_courier_client(). No service changes.</div>
+      <div class="note"><b>Errors</b>CourierError carries a message safe to show the owner; bulk booking reports per order.</div>
+      <div class="note"><b>No parcels table</b>Tracking id, courier and COD amount live on the order.</div>
+    </div>
+    <div class="footer"><span>Same idea as the embedder: one dependency decides which implementation runs</span><span>8</span></div>
+  </section>
+
+</div>
+<div class="hint">← → to move · F for full screen</div>
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  let i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1)) || 1) - 1));
+  const show = n => {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle('active', k === i));
+    history.replaceState(null, '', '#' + (i + 1));
+  };
+  document.addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) show(i + 1);
+    if (['ArrowLeft', 'PageUp'].includes(e.key)) show(i - 1);
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+    if (e.key.toLowerCase() === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  });
+  document.addEventListener('click', e => show(i + (e.clientX > innerWidth / 2 ? 1 : -1)));
+  show(i);
+</script>
+</body>
+</html>
