@@ -33,7 +33,7 @@ const PERMISSIONS = [
   ],
 ]
 
-// "/" has no screen of its own once a page exists: it opens the last-used page
+// "/dashboard" has no screen of its own once a page exists: it opens the last-used page
 export default function HomePage() {
   return (
     <Suspense fallback={<FullPageSpinner />}>

@@ -17,7 +17,7 @@ export default function AuthLayout({
   const router = useRouter()
 
   useEffect(() => {
-    if (status === "authenticated") router.replace("/")
+    if (status === "authenticated") router.replace("/dashboard")
   }, [status, router])
 
   if (status !== "anonymous") return <FullPageSpinner />

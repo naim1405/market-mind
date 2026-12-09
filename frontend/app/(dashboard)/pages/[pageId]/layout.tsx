@@ -32,7 +32,7 @@ export default function PageShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (current) rememberPage(current.id)
     // an old bookmark or someone else's page: start over from the page picker
-    else if (pages) router.replace("/")
+    else if (pages) router.replace("/dashboard")
   }, [current, pages, router])
 
   if (error && !pages)
