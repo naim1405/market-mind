@@ -6,7 +6,7 @@
 |---|---|
 | **Git repo** | https://github.com/naim1405/market-mind |
 | **Demo video (Google Drive)** | https://drive.google.com/file/d/1SzMBW39MjXgP3Nb84mS5taAQ7rdbG57k/view?usp=sharing |
-| **Live API (Swagger)** | https://market-mind.bebsapati.com/docs |
+| **Live API (Swagger)** | Offline: the server was shut down after grading. Run it locally with Docker (see [Setup](#setup)); Swagger is at `http://localhost:8000/docs`. |
 
 ---
 
